@@ -762,9 +762,21 @@ function arrToObj(arr, keyField) {
 function newKrId(){ return 'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 
 // Firebase mengembalikan objek terurut abjad → urutkan ulang sesuai field "urut"
+// Urutan tampil: Laki-laki dulu, lalu Perempuan, lalu yang belum diisi. Di dalam tiap kelompok urut abjad (A–Z).
+function krRank(k){ return k.jk==='L'?0:(k.jk==='P'?1:2); }
+function krUrutkan(arr){
+  const idx=new Map(arr.map((k,i)=>[k,i]));
+  arr.sort((a,b)=>krRank(a)-krRank(b)||String(a.nama||'').localeCompare(String(b.nama||''),'id',{sensitivity:'base'})||idx.get(a)-idx.get(b));
+  return arr;
+}
+function krBadgeJk(kr){
+  const s=kr.jk==='L'?['L','#eff6ff','#1D4ED8','Laki-laki']:kr.jk==='P'?['P','#fdf2f8','#be185d','Perempuan']:['?','#f3f4f6','#6b7280','Jenis kelamin belum diisi'];
+  return `<span title="${s[3]}" style="display:inline-block;min-width:16px;text-align:center;padding:0 5px;margin-left:6px;border-radius:8px;font-size:10px;font-weight:700;background:${s[1]};color:${s[2]};vertical-align:middle">${s[0]}</span>`;
+}
 function normKaryawan(val){
   const arr = (Array.isArray(val) ? val : Object.values(val||{})).filter(Boolean);
-  return arr.sort((a,b)=>(a.urut==null?1e9:a.urut)-(b.urut==null?1e9:b.urut));
+  arr.sort((a,b)=>(a.urut==null?1e9:a.urut)-(b.urut==null?1e9:b.urut));
+  return krUrutkan(arr);
 }
 // Simpan sebagai objek berkunci ID + catat urutan
 function krToObj(arr){
@@ -858,7 +870,7 @@ function renderDaftarKr(k){
   aktif.forEach(({kr,i})=>{
     html+=`<div class="li">
       <div class="av">${initials(kr.nama)}</div>
-      <div style="flex:1"><div class="wn">${kr.nama}</div>
+      <div style="flex:1"><div class="wn">${kr.nama}${krBadgeJk(kr)}</div>
         <div class="ws">${fmtRp(krGaji(kr,krBulanSekarang()))}/hari · <span style="color:var(--or);font-weight:700">${kr.tipe}</span>${kr.mulai?' · mulai '+krLabelBulan(kr.mulai):''}${krInfoNaik(kr)}</div>
       </div>
       <div style="display:flex;gap:5px">
@@ -984,6 +996,18 @@ function krOptBulan(def, maxYm, extra, awalYm){
   return o;
 }
 
+// Input nominal rupiah: awalan "Rp" + titik ribuan otomatis saat mengetik
+function krFmtRp(el){
+  const raw=el.value, pos=el.selectionStart||0;
+  const before=raw.slice(0,pos).replace(/\D/g,'').length;
+  const f=raw.replace(/\D/g,'').replace(/^0+(?=\d)/,'').replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+  el.value=f;
+  let c=0,n=0; while(c<f.length&&n<before){ if(/\d/.test(f[c])) n++; c++; }
+  try{ el.setSelectionRange(c,c); }catch(e){}
+}
+function krInputRp(id,val,ph){
+  return `<div style="position:relative"><span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-weight:700;font-size:13px;color:var(--tl);pointer-events:none">Rp</span><input class="fi2" type="text" inputmode="numeric" autocomplete="off" id="${id}" value="${val?fmtN(val):''}" placeholder="${ph||''}" oninput="krFmtRp(this)" style="padding-left:38px"></div>`;
+}
 // Form Tambah / Edit karyawan (dipakai Kebun & Sawah Gondang)
 function krBukaForm(k, mode, i){
   const X=KRX[k];
@@ -998,14 +1022,16 @@ function krBukaForm(k, mode, i){
   if(mode==='add'){
     document.getElementById('mo-title').textContent='Tambah Karyawan';
     body=`<div class="fg2"><label>Nama</label><input class="fi2" type="text" id="kr-nm" placeholder="Nama lengkap"></div>
-      <div class="fg2"><label>Gaji Harian (Rp)</label><input class="fi2" type="number" id="kr-gj" placeholder="80000"></div>
+      <div class="fg2"><label>Jenis Kelamin</label><select class="fi2" id="kr-jk"><option value="">— Pilih —</option><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
+      <div class="fg2"><label>Gaji Harian</label>${krInputRp('kr-gj',0,'80.000')}</div>
       <div class="fg2"><label>Tipe Gaji</label><select class="fi2" id="kr-tp"><option value="mingguan">Mingguan</option><option value="bulanan">Bulanan</option></select></div>
       <div class="fg2"><label>Mulai kerja bulan</label><select class="fi2" id="kr-mulai">${krOptBulanK(now, now)}</select></div>
       ${hint('Nama ini hanya muncul mulai bulan tersebut. Bulan-bulan sebelumnya tidak ikut. Jika masuk di pertengahan bulan, pilih bulan berjalan.')}`;
   } else {
     document.getElementById('mo-title').textContent='Edit — '+kr.nama;
     const rw=krTeksRiwayat(kr);
-    body=`<div class="fg2"><label>Gaji Harian (Rp)</label><input class="fi2" type="number" id="kr-gj" value="${krGaji(kr,now)}"></div>
+    body=`<div class="fg2"><label>Jenis Kelamin</label><select class="fi2" id="kr-jk"><option value="">— Belum diisi —</option><option value="L" ${kr.jk==='L'?'selected':''}>Laki-laki</option><option value="P" ${kr.jk==='P'?'selected':''}>Perempuan</option></select></div>
+      <div class="fg2"><label>Gaji Harian</label>${krInputRp('kr-gj',krGaji(kr,now),'80.000')}</div>
       <div class="fg2"><label>Gaji baru berlaku mulai bulan</label><select class="fi2" id="kr-berlaku">${krOptBulanK(now, krBulanDepan(), [{v:'0000-00',t:'Semua bulan (koreksi salah input)'}])}</select></div>
       ${hint('Hanya dipakai jika gaji diubah. Bulan-bulan sebelumnya tetap memakai gaji lama (terkunci).'+(rw?'<br><b>Riwayat gaji:</b> '+rw:''))}
       <div class="fg2"><label>Tipe Gaji</label><select class="fi2" id="kr-tp">
@@ -1019,14 +1045,16 @@ function krBukaForm(k, mode, i){
 function krSimpanForm(){
   const mc=moCtx, X=KRX[mc.k];
   const tipe=document.getElementById('kr-tp').value;
+  const jk=document.getElementById('kr-jk').value;
   const mulai=document.getElementById('kr-mulai').value;
-  const gajiIn=parseInt(document.getElementById('kr-gj').value);
+  const gajiIn=parseInt((document.getElementById('kr-gj').value||'').replace(/\D/g,''))||0;
   if(mc.mode==='add'){
     const nm=document.getElementById('kr-nm').value.trim();
     if(!nm){ toast('❌ Nama wajib diisi'); return; }
     const kr={id:newKrId(), nama:nm, gaji:gajiIn||0, tipe};
     if(mulai) kr.mulai=mulai;
-    X.arr.push(kr);
+    if(jk) kr.jk=jk;
+    X.arr.push(kr); krUrutkan(X.arr);
     hideMO(); X.render(); X.simpanKr();
     toast('✅ '+nm+' ditambahkan, mulai '+krLabelBulan(mulai));
     return;
@@ -1040,7 +1068,9 @@ function krSimpanForm(){
     info = berlaku==='0000-00' ? '✅ Gaji dikoreksi untuk semua bulan' : '✅ Gaji baru berlaku mulai '+krLabelBulan(berlaku);
   }
   kr.tipe=tipe;
+  if(jk) kr.jk=jk; else delete kr.jk;
   if(mulai) kr.mulai=mulai; else delete kr.mulai;
+  krUrutkan(X.arr);
   hideMO(); X.render(); X.simpanKr(); toast(info);
 }
 function openEditKr(i){ krBukaForm('kebun','edit',i); }
@@ -1378,6 +1408,12 @@ function parseTime(v) {
   return parseFloat(v)*60||0;
 }
 function fmtMins(m) { if (!m) return '-'; const h=Math.floor(m/60),mn=m%60; return mn?`${h}:${String(mn).padStart(2,'0')}`:`${h}:00`; }
+// Format angka dengan titik ribuan (1234567 → 1.234.567). Nol/kosong → '' supaya cocok dengan pola `${x||'-'}`
+function fmtN(n){
+  const x=Number(n); if(!x||!isFinite(x)) return '';
+  const neg=x<0, s=String(Math.abs(Math.round(x*100)/100)), p=s.split('.');
+  return (neg?'-':'')+p[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(p[1]?','+p[1]:'');
+}
 function fmtRp(n) { return 'Rp'+Math.round(n||0).toLocaleString('id-ID'); }
 function initials(n) { return n.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2); }
 function toast(msg) { const t=document.getElementById('TOAST'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); }
@@ -1390,6 +1426,62 @@ function getWeeks(days) {
   });
   if(cur.length)wks.push(cur);
   return wks.length?wks:[days.map(x=>x.d)];
+}
+
+
+// ── PERIODE GAJI: selalu Sabtu–Jumat penuh ───────────────
+// Periode bulan = (Jumat terakhir bulan lalu + 1 hari) s/d (Jumat terakhir bulan ini).
+// Minggu yang terpotong di akhir bulan otomatis ikut bulan berikutnya.
+// Bulan pertama data (awalBulanLoc) tetap mulai tanggal 1.
+function jumatTerakhir(y,m){const dt=new Date(y,m,0);while(dt.getDay()!==5)dt.setDate(dt.getDate()-1);return dt;}
+function getDaysGaji(ym,sg){
+  const [y,m]=ym.split('-').map(Number);
+  const end=jumatTerakhir(y,m);
+  let start;
+  if(ym<=awalBulanLoc(!!sg)) start=new Date(y,m-1,1);
+  else{const py=m===1?y-1:y,pm=m===1?12:m-1;start=jumatTerakhir(py,pm);start.setDate(start.getDate()+1);}
+  const r=[];const dt=new Date(start);
+  while(dt<=end){
+    r.push({d:dt.getDate(),day:dt.getDay(),m:dt.getMonth()+1,y:dt.getFullYear(),ym:`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}`});
+    dt.setDate(dt.getDate()+1);
+  }
+  return r;
+}
+// Seperti getWeeks, tapi tiap minggu membawa array .ym (bulan asal tiap tanggal)
+function getWeeksGaji(days){
+  const wks=[];let cur=[];cur.ym=[];
+  days.forEach(({d,day,ym})=>{
+    cur.push(d);cur.ym.push(ym);
+    if(day===5){wks.push(cur);cur=[];cur.ym=[];}
+  });
+  if(cur.length)wks.push(cur);
+  return wks;
+}
+function monAbbr(ym){return monthN[parseInt(ym.slice(5,7))].slice(0,3);}
+function wkLbl(wk){
+  const a=wk.ym[0],b=wk.ym[wk.length-1];
+  if(a===b)return `${wk[0]}–${wk[wk.length-1]}`;
+  return `${wk[0]} ${monAbbr(a)}–${wk[wk.length-1]} ${monAbbr(b)}`;
+}
+function tglHdr(d,dym,cur){return dym===cur?d:`${d} ${monAbbr(dym)}`;}
+function tglHdrP(d,dym){return dym===currentMonth?d:`${d}/${parseInt(dym.slice(5,7))}`;}
+function periodeLbl(days){
+  const a=days[0],b=days[days.length-1];
+  return `${a.d} ${monthN[a.m].slice(0,3)} ${a.y} – ${b.d} ${monthN[b.m].slice(0,3)} ${b.y}`;
+}
+function batchTglRange(days){
+  const iso=x=>`${x.y}-${String(x.m).padStart(2,'0')}-${String(x.d).padStart(2,'0')}`;
+  const mn=iso(days[0]),mx=iso(days[days.length-1]);
+  const n=new Date(),t=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+  return {minDate:mn,maxDate:mx,defDate:(t>=mn&&t<=mx)?t:mx};
+}
+// Sel jumlah I/S/A/B
+const CNT_CLR={I:'#1D4ED8',S:'#15803D',A:'#c0392b',B:'#9333EA'};
+function cntCells(cI,cS,cA,cB){
+  return [['I',cI],['S',cS],['A',cA],['B',cB]].map(([k,n])=>`<td style="text-align:center;font-weight:700;${n?`color:${CNT_CLR[k]}`:'color:var(--tl)'}">${n||'-'}</td>`).join('');
+}
+function cntCellsP(cI,cS,cA,cB){
+  return [['I',cI],['S',cS],['A',cA],['B',cB]].map(([k,n])=>`<td class="c" style="font-weight:700;${n?`color:${CNT_CLR[k]}`:''}">${n||'-'}</td>`).join('');
 }
 
 // ── HOME ──────────────────────────────────────────────────
@@ -1558,17 +1650,13 @@ function renderAbsenMenu() {
         <div class="mc-label">Lembur</div><div class="mc-sub">Jam tambahan</div>
       </div>
       ${canSeeGajiRekap()?`
-      <div class="menu-card green" onclick="pushNav({title:'Rekap',sub:'Bonus & lembur',renderFn:renderRekap,showBack:true})">
-        <div class="mc-icon-wrap" style="background:#edf7f1"><i class="ti ti-report" style="font-size:22px;color:#1a6b3c" aria-hidden="true"></i></div>
-        <div class="mc-label">Rekap</div><div class="mc-sub">Absen kalender Jawa</div>
-      </div>
       <div class="menu-card blue" onclick="pushNav({title:'Gaji',sub:'Kalkulasi otomatis',renderFn:renderGaji,showBack:true})">
         <div class="mc-icon-wrap" style="background:#eff6ff"><i class="ti ti-cash" style="font-size:22px;color:#1D4ED8" aria-hidden="true"></i></div>
         <div class="mc-label">Gaji</div><div class="mc-sub">Per minggu</div>
       </div>
-      <div class="menu-card gold" onclick="pushNav({title:'Slip Gaji',sub:'Cetak per bulan',renderFn:()=>renderSlipGaji('kebun'),showBack:true})" style="grid-column:1/-1">
+      <div class="menu-card gold" onclick="pushNav({title:'Slip Gaji',sub:'Cetak per bulan',renderFn:()=>renderSlipGaji('kebun'),showBack:true})">
         <div class="mc-icon-wrap" style="background:#fefce8"><i class="ti ti-file-invoice" style="font-size:22px;color:#b8820f" aria-hidden="true"></i></div>
-        <div class="mc-label">Slip Gaji</div><div class="mc-sub">Print semua / satuan · A4 isi 3 slip</div>
+        <div class="mc-label">Slip Gaji</div><div class="mc-sub">Bulanan / mingguan</div>
       </div>
       `:''}
       <div class="menu-card purple" onclick="pushNav({title:'Data Karyawan',sub:'Kelola karyawan',renderFn:renderKaryawan,showBack:true})" style="grid-column:1/-1">
@@ -1802,7 +1890,7 @@ function openEditAkun(uid) {
 function renderAbsensi() {
   clampToAbsenMonth();
   const _sl=mcScrollGet();
-  const days = getDays(currentMonth);
+  const days = getDaysGaji(currentMonth,false);
   const [y,m] = currentMonth.split('-').map(Number);
   let html = `<div class="legend-row">
     <div class="leg-item"><div class="leg-dot" style="background:#eff6ff;color:#1D4ED8">I</div>Ijin</div>
@@ -1818,18 +1906,19 @@ function renderAbsensi() {
   <select onchange="currentMonth=this.value;renderAbsensi()" class="sel-month" style="margin-bottom:10px">
     ${buildMonthOptsAbsen(currentMonth)}
   </select>
+  <div style="font-size:11px;color:var(--tl);margin-bottom:8px">Periode gaji (Sabtu–Jumat): <b>${periodeLbl(days)}</b></div>
   <div class="tbl-wrap tbl-scroll-y"><table><thead class="thead-sticky"><tr><th class="td-sticky">Nama</th>`;
-  days.forEach(({d,day})=>{
+  days.forEach(({d,day,ym:dym})=>{
     let whBg = day===0 ? 'background:#c0392b' : (day===6 ? 'background:#9c4507' : '');
-    html+=`<th style="${whBg}">${d}<br>${dayN[day]}</th>`;
+    html+=`<th style="${whBg}">${tglHdr(d,dym,currentMonth)}<br>${dayN[day]}</th>`;
   });
-  html+=`<th>Jam</th></tr></thead><tbody>`;
+  html+=`<th>Jam</th><th>I</th><th>S</th><th>A</th><th>B</th></tr></thead><tbody>`;
   karyawan.forEach((kr,ki)=>{if(!krAktif(kr,currentMonth))return;
-    let tot=0;
+    let tot=0,cI=0,cS=0,cA=0,cB=0;
     html+=`<tr><td class="td-sticky" onclick="openAbsenBatch(${ki})" style="cursor:pointer">${kr.nama}</td>`;
-    days.forEach(({d,day})=>{
-      const k=`${currentMonth}-${karyawan[ki].id}-${d}`;
-      const v=(absenData[k]||'').toUpperCase();
+    days.forEach(({d,day,ym:dym})=>{
+      const k=`${dym}-${karyawan[ki].id}-${d}`;
+      const v=(absenData[k]||'').toUpperCase();if(v==='I')cI++;else if(v==='S')cS++;else if(v==='A')cA++;else if(v==='B')cB++;
       let st = day===0 ? 'background:rgba(192,57,43,.6);' : (day===6 ? 'background:#fdf8f5;' : '');
       if(absenStyle[v])st+=absenStyle[v];
       if(v&&!absenColors[v]){
@@ -1837,9 +1926,9 @@ function renderAbsensi() {
         if(!krParseJam(v)) st+='outline:2px solid #c0392b;outline-offset:-2px;';
         else if(parseTime(v)<480) st+='box-shadow:inset 0 -3px 0 0 #eab308;';
       }
-      html+=`<td style="${st};cursor:pointer" onclick="openAbsenModal(${ki},${d},'${k}')">${v||''}</td>`;
+      html+=`<td style="${st};cursor:pointer" onclick="openAbsenModal(${ki},${d},'${k}','${dym}')">${v||''}</td>`;
     });
-    html+=`<td style="font-weight:700;color:var(--or)">${fmtMins(tot)}</td></tr>`;
+    html+=`<td style="font-weight:700;color:var(--or)">${fmtMins(tot)}</td>${cntCells(cI,cS,cA,cB)}</tr>`;
   });
   html+=`</tbody></table></div>`;
   document.getElementById('MC').innerHTML=html;
@@ -1876,8 +1965,8 @@ function buildMonthOptsAbsen(cur, awalYm) {
   return opts;
 }
 
-function openAbsenModal(ki,d,key){
-  const kr=karyawan[ki];const[y,m]=currentMonth.split('-').map(Number);
+function openAbsenModal(ki,d,key,ymD){
+  const kr=karyawan[ki];const[y,m]=(ymD||currentMonth).split('-').map(Number);
   const dt=new Date(y,m-1,d);const cur=(absenData[key]||'').toUpperCase();
   moCtx={type:'absen',key,ki,d};
   document.getElementById('mo-title').textContent='Input Absen';
@@ -1912,17 +2001,13 @@ function hapusAbsen(key){delete absenData[key];hideMO();renderAbsensi();saveAbse
 function toggleJam(v){document.getElementById('jam-inp').style.display=v==='jam'?'block':'none';}
 
 function openAbsenBatch(ki=-1){
-  const days=getDays(currentMonth);
+  const days=getDaysGaji(currentMonth,false);
   const [y,m]=currentMonth.split('-').map(Number);
   const krOpts=ki>=0
     ?`<div class="info-row"><span style="color:var(--tl)">Karyawan</span><span class="info-val">${karyawan[ki].nama}</span></div>`
     :`<div class="fg2"><label>Karyawan</label><select class="fi2" id="mo-kr">${karyawan.map((k,i)=>krAktif(k,currentMonth)?`<option value="${i}">${k.nama}</option>`:'').join('')}</select></div>`;
   moCtx={type:'absen-batch',ki};
-  const todayD=new Date().getDate();
-  const mm=String(m).padStart(2,'0');
-  const minDate=`${y}-${mm}-01`;
-  const maxDate=`${y}-${mm}-${String(days.length).padStart(2,'0')}`;
-  const defDate=`${y}-${mm}-${String(todayD).padStart(2,'0')}`;
+  const {minDate,maxDate,defDate}=batchTglRange(days);
   document.getElementById('mo-title').textContent='Input Absen';
   document.getElementById('mo-body').innerHTML=`${krOpts}
     <div class="fg2"><label>Tanggal</label>
@@ -1948,7 +2033,7 @@ function toggleJam2(v){document.getElementById('jam-inp2').style.display=v==='ja
 function renderLembur(){
   clampToAbsenMonth();
   const _sl=mcScrollGet();
-  const days=getDays(currentMonth);const[y,m]=currentMonth.split('-').map(Number);
+  const days=getDaysGaji(currentMonth,false);const[y,m]=currentMonth.split('-').map(Number);
   let html=`<div style="display:flex;gap:6px;margin-bottom:8px">
     <button class="btn-save" style="flex:1;padding:9px 14px;font-size:13px;border:none;cursor:pointer" onclick="openLemburBatch()"><i class="ti ti-plus" aria-hidden="true"></i> Input Lembur</button>
     <button class="btn-print" onclick="printLembur()"><i class="ti ti-printer"></i> Print</button>
@@ -1956,17 +2041,18 @@ function renderLembur(){
   <select onchange="currentMonth=this.value;renderLembur()" class="sel-month" style="margin-bottom:8px">
     ${buildMonthOptsAbsen(currentMonth)}
   </select>
+  <div style="font-size:11px;color:var(--tl);margin-bottom:8px">Periode gaji (Sabtu–Jumat): <b>${periodeLbl(days)}</b></div>
   <p style="font-size:11px;color:var(--tl);margin-bottom:8px">Tabel dalam menit. Ketuk nama untuk input cepat.</p>
   <div class="tbl-wrap tbl-scroll-y"><table><thead class="thead-sticky"><tr><th class="td-sticky">Nama</th>`;
-  days.forEach(({d,day})=>{const we=day===0||day===6;html+=`<th style="${we?'background:#9c4507':''}">${d}<br>${dayN[day]}</th>`;});
+  days.forEach(({d,day,ym:dym})=>{const we=day===0||day===6;html+=`<th style="${we?'background:#9c4507':''}">${tglHdr(d,dym,currentMonth)}<br>${dayN[day]}</th>`;});
   html+=`<th>Total</th></tr></thead><tbody>`;
   karyawan.forEach((kr,ki)=>{if(!krAktif(kr,currentMonth))return;
     let tot=0;
     html+=`<tr><td class="td-sticky" onclick="openLemburBatch(${ki})" style="cursor:pointer">${kr.nama}</td>`;
-    days.forEach(({d,day})=>{
-      const k=`L-${currentMonth}-${karyawan[ki].id}-${d}`;const v=lemburData[k]||'';if(v)tot+=parseInt(v)||0;
+    days.forEach(({d,day,ym:dym})=>{
+      const k=`L-${dym}-${karyawan[ki].id}-${d}`;const v=lemburData[k]||'';if(v)tot+=parseInt(v)||0;
       const we=day===0||day===6;
-      html+=`<td style="${we?'background:#fdf8f5':''}cursor:pointer;${v?'color:var(--or);font-weight:700':''}" onclick="openLemburModal(${ki},${d},'${k}')">${v||''}</td>`;
+      html+=`<td style="${we?'background:#fdf8f5':''}cursor:pointer;${v?'color:var(--or);font-weight:700':''}" onclick="openLemburModal(${ki},${d},'${k}','${dym}')">${v||''}</td>`;
     });
     html+=`<td style="font-weight:700;color:var(--or)">${tot||'-'}</td></tr>`;
   });
@@ -1974,8 +2060,8 @@ function renderLembur(){
   document.getElementById('MC').innerHTML=html;
   mcScrollSet(_sl);
 }
-function openLemburModal(ki,d,key){
-  const kr=karyawan[ki];const[y,m]=currentMonth.split('-').map(Number);
+function openLemburModal(ki,d,key,ymD){
+  const kr=karyawan[ki];const[y,m]=(ymD||currentMonth).split('-').map(Number);
   const dt=new Date(y,m-1,d);const cur=lemburData[key]||'';
   moCtx={type:'lembur',key};
   document.getElementById('mo-title').textContent='Input Lembur';
@@ -1994,17 +2080,13 @@ function openLemburModal(ki,d,key){
 }
 function hapusLembur(key){delete lemburData[key];hideMO();renderLembur();saveLembur();toast('🗑️ Lembur dihapus');}
 function openLemburBatch(ki=-1){
-  const days=getDays(currentMonth);
+  const days=getDaysGaji(currentMonth,false);
   const [y,m]=currentMonth.split('-').map(Number);
   const krOpts=ki>=0
     ?`<div class="info-row"><span style="color:var(--tl)">Karyawan</span><span class="info-val">${karyawan[ki].nama}</span></div>`
     :`<div class="fg2"><label>Karyawan</label><select class="fi2" id="mo-kr-l">${karyawan.map((k,i)=>krAktif(k,currentMonth)?`<option value="${i}">${k.nama}</option>`:'').join('')}</select></div>`;
   moCtx={type:'lembur-batch',ki};
-  const todayD=new Date().getDate();
-  const mm=String(m).padStart(2,'0');
-  const minDate=`${y}-${mm}-01`;
-  const maxDate=`${y}-${mm}-${String(days.length).padStart(2,'0')}`;
-  const defDate=`${y}-${mm}-${String(todayD).padStart(2,'0')}`;
+  const {minDate,maxDate,defDate}=batchTglRange(days);
   document.getElementById('mo-title').textContent='Input Lembur';
   document.getElementById('mo-body').innerHTML=`${krOpts}
     <div class="fg2"><label>Tanggal</label>
@@ -2205,7 +2287,7 @@ function printRekapJawa(){
 function renderGaji(){
   if(!canSeeGajiRekap()){ toast('⛔ Tidak punya akses'); goBack(); return; }
   clampToAbsenMonth();
-  const days=getDays(currentMonth);const wks=getWeeks(days);const[y,m]=currentMonth.split('-').map(Number);
+  const days=getDaysGaji(currentMonth,false);const wks=getWeeksGaji(days);const[y,m]=currentMonth.split('-').map(Number);
   // month selector prepend
   let monthSel=`<div style="display:flex;gap:6px;margin-bottom:12px">
     <select onchange="currentMonth=this.value;renderGaji()" class="sel-month" style="flex:1">
@@ -2219,10 +2301,10 @@ function renderGaji(){
     let totalGaji=0, totalLem=0;
     const weeks = wks.map((wk,wi)=>{
       let tM=0,tL=0;
-      wk.forEach(d=>{
-        const v=(absenData[`${currentMonth}-${karyawan[ki].id}-${d}`]||'').toUpperCase();
+      wk.forEach((d,_wi)=>{const dym=wk.ym[_wi];
+        const v=(absenData[`${dym}-${karyawan[ki].id}-${d}`]||'').toUpperCase();
         if(v&&!absenColors[v])tM+=parseTime(v);
-        tL+=parseInt(lemburData[`L-${currentMonth}-${karyawan[ki].id}-${d}`]||0);
+        tL+=parseInt(lemburData[`L-${dym}-${karyawan[ki].id}-${d}`]||0);
       });
       const gP=Math.round(krGaji(kr,currentMonth)*(tM/480));
       const gL=Math.round(tL*(rateLembur(currentMonth)/60));
@@ -2232,7 +2314,7 @@ function renderGaji(){
     return {kr,ki,weeks,totalGaji,totalLem};
   });
 
-  const wkHeaders = wks.map((wk,i)=>`<th colspan="2" style="text-align:center">Minggu ${i+1}<br><span style="font-weight:400;font-size:9px">${wk[0]}–${wk[wk.length-1]}</span></th>`).join('');
+  const wkHeaders = wks.map((wk,i)=>`<th colspan="2" style="text-align:center">Minggu ${i+1}<br><span style="font-weight:400;font-size:9px">${wkLbl(wk)}</span></th>`).join('');
   const wkSubHeaders = wks.map(()=>`<th style="font-size:9px">Pokok</th><th style="font-size:9px">Lembur</th>`).join('');
 
   let html=`
@@ -2256,7 +2338,7 @@ function renderGaji(){
   krData.forEach(({kr,weeks,totalGaji})=>{
     grandTotal+=totalGaji;
     html+=`<tr>
-      <td class="td-sticky" style="font-weight:700;min-width:110px;max-width:130px;white-space:normal">${kr.nama}<br><span class="badge ${kr.tipe==='bulanan'?'b-bl':'b-or'}" style="font-size:9px;margin-top:2px;display:inline-block">${kr.tipe==='bulanan'?'Bln':'Mgg'}</span></td>
+      <td class="td-sticky" style="font-weight:700;min-width:110px;white-space:nowrap">${kr.nama} <span class="badge ${kr.tipe==='bulanan'?'b-bl':'b-or'}" style="font-size:9px;margin-left:4px">${kr.tipe==='bulanan'?'Bln':'Mgg'}</span></td>
       <td style="font-weight:700;color:var(--or);text-align:center">${fmtRp(totalGaji)}</td>
       ${weeks.map(w=>`<td style="text-align:center">${w.gP?fmtRp(w.gP):'-'}</td><td style="text-align:center;color:${w.gL?'#1D4ED8':'var(--tl)'}">${w.gL?fmtRp(w.gL):'-'}</td>`).join('')}
     </tr>`;
@@ -2306,24 +2388,26 @@ const slipEsc = x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'
 
 function slipHitung(k, ym){
   const C=SLIP_CFG[k];
-  const wks=getWeeks(getDays(ym));
+  const wks=getWeeksGaji(getDaysGaji(ym,k==='sg'));
   const ab=C.absen(), lm=C.lembur(), rate=C.rate(ym);
   return C.arr().filter(kr=>krAktif(kr,ym)).map(kr=>{
     let totM=0,totL=0,totP=0,totLR=0,hadir=0,I=0,S=0,A=0,B=0;
     const weeks=wks.map(wk=>{
-      let tM=0,tL=0;
-      wk.forEach(d=>{
-        const v=(ab[`${ym}-${kr.id}-${d}`]||'').toUpperCase();
+      let tM=0,tL=0;const rows=[];
+      wk.forEach((d,_wi)=>{const dym=wk.ym[_wi];
+        const v=(ab[`${dym}-${kr.id}-${d}`]||'').toUpperCase();
         if(v){
           if(absenColors[v]){ if(v==='I')I++; else if(v==='S')S++; else if(v==='A')A++; else if(v==='B')B++; }
           else { const mn=parseTime(v); tM+=mn; if(mn>0)hadir++; }
         }
-        tL+=parseInt(lm[`L-${ym}-${kr.id}-${d}`]||0);
+        const lv=parseInt(lm[`L-${dym}-${kr.id}-${d}`]||0);
+        tL+=lv;
+        rows.push({d,ym:dym,dow:new Date(+dym.slice(0,4),+dym.slice(5,7)-1,d).getDay(),v,l:lv||0});
       });
       const gP=Math.round(krGaji(kr,ym)*(tM/480));
       const gL=Math.round(tL*(rate/60));
       totM+=tM; totL+=tL; totP+=gP; totLR+=gL;
-      return {wk,tM,tL,gP,gL};
+      return {wk,rows,tM,tL,gP,gL};
     });
     return {kr,weeks,totM,totL,totP,totLR,total:totP+totLR,hadir,I,S,A,B,harian:krGaji(kr,ym),rate};
   });
@@ -2332,7 +2416,7 @@ function slipHitung(k, ym){
 function slipHTML(d,k,ym){
   const [y,m]=ym.split('-').map(Number);
   const rows=d.weeks.map((w,i)=>`<tr>
-      <td>Minggu ${i+1} <span class="g">(${w.wk[0]}–${w.wk[w.wk.length-1]})</span></td>
+      <td>Minggu ${i+1} <span class="g">(${wkLbl(w.wk)})</span></td>
       <td class="c">${fmtMins(w.tM)}</td><td class="r">${w.gP?fmtRp(w.gP):'-'}</td>
       <td class="c">${fmtMins(w.tL)}</td><td class="r">${w.gL?fmtRp(w.gL):'-'}</td>
       <td class="r b">${fmtRp(w.gP+w.gL)}</td></tr>`).join('');
@@ -2391,18 +2475,149 @@ const SLIP_CSS=`<style>
   .bx .gt{background:#C2500A;color:#fff;padding:4px 7px;margin-top:2px;border-radius:4px;font-size:11px;font-weight:700}
 </style>`;
 
+// ── Pilihan slip: jenis (bulanan/mingguan), kertas (A4 / nota 80mm / nota 58mm), minggu ──
+let slipMode='bulan', slipKertas='a4', slipMinggu=-1;
+
+function slipDayVal(r){
+  if(!r.v) return '';
+  if(absenColors[r.v]) return r.v;
+  return fmtMins(parseTime(r.v));
+}
+function slipWkStat(w){
+  let hadir=0,I=0,S=0,A=0,B=0;
+  w.rows.forEach(r=>{
+    if(absenColors[r.v]){ if(r.v==='I')I++; else if(r.v==='S')S++; else if(r.v==='A')A++; else if(r.v==='B')B++; }
+    else if(r.v && parseTime(r.v)>0) hadir++;
+  });
+  return {hadir,I,S,A,B};
+}
+function wkLblFull(w){
+  const a=w.rows[0], z=w.rows[w.rows.length-1];
+  return `${a.d} ${monAbbr(a.ym)} – ${z.d} ${monAbbr(z.ym)} ${z.ym.slice(0,4)}`;
+}
+function slipMingguDefault(list){
+  const n=list.length?list[0].weeks.length:0; if(!n) return 0;
+  const t=new Date(), iso=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${t.getDate()}`;
+  const w=list[0].weeks;
+  for(let i=0;i<n;i++){ if(w[i].rows.some(r=>`${r.ym}-${r.d}`===iso)) return i; }
+  return n-1;
+}
+
+// Slip A4 mingguan (7 hari dalam 1 baris)
+function slipMingguHTML(d,k,ym,wi){
+  const w=d.weeks[wi], st=slipWkStat(w);
+  const th=w.rows.map(r=>`<th>${dayN[r.dow]}<br><span style="font-weight:400">${r.d}/${parseInt(r.ym.slice(5,7))}</span></th>`).join('');
+  const jam=w.rows.map(r=>`<td class="c">${slipDayVal(r)}</td>`).join('');
+  const lem=w.rows.map(r=>`<td class="c">${r.l?fmtMins(r.l):''}</td>`).join('');
+  const now=new Date(), tgl=`${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()}`;
+  return `<div class="slip">
+    <div class="hd">
+      <div><div class="br">🌸 Wawan Bunga</div><div class="sb">SLIP GAJI MINGGUAN — ${SLIP_CFG[k].label.toUpperCase()}</div></div>
+      <div class="hr">Minggu ke-${wi+1}: <b>${wkLblFull(w)}</b><br>Dicetak: ${tgl}</div>
+    </div>
+    <div class="id">
+      <div><span>Nama</span><b>${slipEsc(d.kr.nama)}</b></div>
+      <div><span>Status</span><b>${d.kr.tipe==='bulanan'?'Bulanan':'Mingguan (Sabtu–Jumat)'}</b></div>
+      <div><span>Gaji harian</span><b>${fmtRp(d.harian)}</b></div>
+      <div><span>Tarif lembur</span><b>${fmtRp(d.rate)}/jam</b></div>
+    </div>
+    <table>
+      <thead><tr><th class="l"></th>${th}<th>Total</th></tr></thead>
+      <tbody>
+        <tr><td>Jam kerja</td>${jam}<td class="c b">${fmtMins(w.tM)}</td></tr>
+        <tr><td>Lembur</td>${lem}<td class="c b">${fmtMins(w.tL)}</td></tr>
+      </tbody>
+    </table>
+    <div class="kh">Hadir <b>${st.hadir}</b> hari · Ijin ${st.I} · Sakit ${st.S} · Tanpa keterangan ${st.A} · Diliburkan ${st.B}</div>
+    <div class="ft">
+      <div class="sg"><div>Penerima,<div class="ln"></div></div><div>Pemberi,<div class="ln"></div></div></div>
+      <div class="bx">
+        <div><span>Gaji pokok</span><b>${fmtRp(w.gP)}</b></div>
+        <div><span>Upah lembur</span><b>${fmtRp(w.gL)}</b></div>
+        <div class="gt"><span>TOTAL DITERIMA</span><b>${fmtRp(w.gP+w.gL)}</b></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+// Slip nota (printer thermal 58mm / 80mm) — 1 slip = 1 struk
+function slipNotaHTML(d,k,ym,mode,wi){
+  const [y,m]=ym.split('-').map(Number);
+  const now=new Date(), tgl=`${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()}`;
+  let periode, items, pokok, lembur, st;
+  if(mode==='minggu'){
+    const w=d.weeks[wi];
+    periode=`Minggu ke-${wi+1}: ${wkLblFull(w)}`;
+    items=`<table class="nt"><thead><tr><th class="l">Hari</th><th>Jam</th><th>Lembur</th></tr></thead><tbody>`
+      +w.rows.map(r=>`<tr><td>${dayN[r.dow]} ${r.d}/${parseInt(r.ym.slice(5,7))}</td><td class="c">${slipDayVal(r)}</td><td class="c">${r.l?fmtMins(r.l):''}</td></tr>`).join('')
+      +`<tr class="tt"><td>Total</td><td class="c">${fmtMins(w.tM)}</td><td class="c">${fmtMins(w.tL)}</td></tr></tbody></table>`;
+    pokok=w.gP; lembur=w.gL; st=slipWkStat(w);
+  } else {
+    periode=`${monthN[m]} ${y}`;
+    items=d.weeks.map((w,i)=>`<div class="wk"><div class="wl">Minggu ${i+1} (${wkLbl(w.wk)})</div><div class="rw"><span>Jam ${fmtMins(w.tM)} · Lbr ${fmtMins(w.tL)}</span><b>${fmtRp(w.gP+w.gL)}</b></div></div>`).join('');
+    pokok=d.totP; lembur=d.totLR; st={hadir:d.hadir,I:d.I,S:d.S,A:d.A,B:d.B};
+  }
+  return `<div class="nota">
+    <div class="c b big">WAWAN BUNGA</div>
+    <div class="c b">SLIP GAJI ${mode==='minggu'?'MINGGUAN':'BULANAN'}</div>
+    <div class="c">${SLIP_CFG[k].label}</div>
+    <div class="dash"></div>
+    <div class="rw"><span>Nama</span><b>${slipEsc(d.kr.nama)}</b></div>
+    <div class="rw"><span>Periode</span><b>${periode}</b></div>
+    <div class="rw"><span>Gaji harian</span><b>${fmtRp(d.harian)}</b></div>
+    <div class="rw"><span>Lembur/jam</span><b>${fmtRp(d.rate)}</b></div>
+    <div class="dash"></div>
+    ${items}
+    <div class="dash"></div>
+    <div class="rw"><span>Gaji pokok</span><b>${fmtRp(pokok)}</b></div>
+    <div class="rw"><span>Upah lembur</span><b>${fmtRp(lembur)}</b></div>
+    <div class="rw tot"><span>TOTAL</span><b>${fmtRp(pokok+lembur)}</b></div>
+    <div class="dash"></div>
+    <div class="sm">Hadir ${st.hadir} hr · I ${st.I} · S ${st.S} · A ${st.A} · B ${st.B}</div>
+    <div class="sig">Penerima,<div class="ln"></div><div class="c">( ${slipEsc(d.kr.nama)} )</div></div>
+    <div class="c sm">Dicetak: ${tgl}</div>
+  </div>`;
+}
+function slipNotaCSS(lebar){
+  const w=lebar==='n58'?'48mm':'72mm', fs=lebar==='n58'?10:11;
+  return `<style>
+  @page{margin:0}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;width:${w};margin:0 auto;font-size:${fs}px;line-height:1.35}
+  .nota{padding:2mm 0 6mm;page-break-after:always}
+  .nota:last-child{page-break-after:auto}
+  .c{text-align:center}.b{font-weight:700}.big{font-size:${fs+4}px;letter-spacing:.5px}.sm{font-size:${fs-1}px}
+  .dash{border-top:1px dashed #000;margin:1.6mm 0}
+  .rw{display:flex;justify-content:space-between;gap:2mm}
+  .rw b{text-align:right}
+  .tot{font-size:${fs+3}px;font-weight:700;margin-top:.5mm}
+  .nt{width:100%;border-collapse:collapse}
+  .nt th,.nt td{padding:.3mm .4mm;font-size:${fs-1}px;border:none}
+  .nt th{border-bottom:1px solid #000;font-weight:700;text-align:center}.nt th.l{text-align:left}
+  .nt td.c{text-align:center}.nt tr.tt td{border-top:1px solid #000;font-weight:700}
+  .wk{margin-bottom:1.2mm}.wl{font-weight:700}
+  .sig{margin-top:2mm;font-size:${fs-1}px}.sig .ln{height:12mm;border-bottom:1px solid #000;margin:0 4mm 1mm}
+  </style>`;
+}
+
 function slipCetak(k, id){
   if(!canSeeGajiRekap()){ toast('⛔ Tidak punya akses'); return; }
   const ym=currentMonth;
   let list=slipHitung(k,ym);
   if(id) list=list.filter(d=>d.kr.id===id);
   if(!list.length){ toast('❌ Tidak ada karyawan aktif bulan ini'); return; }
-  let pages='';
-  for(let i=0;i<list.length;i+=3){
-    pages+=`<div class="page">${list.slice(i,i+3).map(d=>slipHTML(d,k,ym)).join('')}</div>`;
-  }
+  const mode=slipMode, wi=(slipMinggu>=0?slipMinggu:slipMingguDefault(list));
   const [y,m]=ym.split('-').map(Number);
-  PX.doOpen(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Slip Gaji ${SLIP_CFG[k].label} ${monthN[m]} ${y}</title>${SLIP_CSS}</head><body>${pages}</body></html>`);
+  const judul=`Slip Gaji ${SLIP_CFG[k].label} ${monthN[m]} ${y}${mode==='minggu'?' Minggu '+(wi+1):''}`;
+  if(slipKertas==='a4'){
+    let pages='';
+    const slips=list.map(d=>mode==='minggu'?slipMingguHTML(d,k,ym,wi):slipHTML(d,k,ym));
+    for(let i=0;i<slips.length;i+=3) pages+=`<div class="page">${slips.slice(i,i+3).join('')}</div>`;
+    PX.doOpen(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${judul}</title>${SLIP_CSS}</head><body>${pages}</body></html>`,{direct:true});
+  } else {
+    const notas=list.map(d=>slipNotaHTML(d,k,ym,mode,wi)).join('');
+    PX.doOpen(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${judul}</title>${slipNotaCSS(slipKertas)}</head><body>${notas}</body></html>`,{direct:true});
+  }
 }
 
 function renderSlipGaji(k){
@@ -2412,25 +2627,45 @@ function renderSlipGaji(k){
   if(awal<=nowYm && currentMonth<awal) currentMonth=awal;
   const [y,m]=currentMonth.split('-').map(Number);
   const list=slipHitung(k,currentMonth);
-  const grand=list.reduce((s,d)=>s+d.total,0);
-  let html=`<div style="display:flex;gap:6px;margin-bottom:10px">
-    <select onchange="currentMonth=this.value;renderSlipGaji('${k}')" class="sel-month" style="flex:1">${buildMonthOptsAbsen(currentMonth,awal)}</select>
+  const nWk=list.length?list[0].weeks.length:0;
+  if(slipMinggu<0||slipMinggu>=nWk) slipMinggu=slipMingguDefault(list);
+  const wi=slipMinggu, mingguan=slipMode==='minggu';
+  const grand=list.reduce((s,d)=>s+(mingguan&&d.weeks[wi]?d.weeks[wi].gP+d.weeks[wi].gL:d.total),0);
+  const selW=mingguan&&nWk?`<select onchange="slipMinggu=parseInt(this.value);renderSlipGaji('${k}')" class="sel-month" style="margin-bottom:8px">${list[0].weeks.map((w,i)=>`<option value="${i}"${i===wi?' selected':''}>Minggu ${i+1} (${wkLblFull(w)})</option>`).join('')}</select>`:'';
+  let html=`<div style="display:flex;gap:6px;margin-bottom:8px">
+    <select onchange="currentMonth=this.value;slipMinggu=-1;renderSlipGaji('${k}')" class="sel-month" style="flex:1">${buildMonthOptsAbsen(currentMonth,awal)}</select>
     <button class="btn-print" onclick="slipCetak('${k}')"><i class="ti ti-printer"></i> Print Semua</button>
   </div>
+  <div style="display:flex;gap:6px;margin-bottom:8px">
+    <select onchange="slipMode=this.value;renderSlipGaji('${k}')" class="sel-month" style="flex:1">
+      <option value="bulan"${!mingguan?' selected':''}>Slip Bulanan</option>
+      <option value="minggu"${mingguan?' selected':''}>Slip Mingguan</option>
+    </select>
+    <select onchange="slipKertas=this.value;renderSlipGaji('${k}')" class="sel-month" style="flex:1">
+      <option value="a4"${slipKertas==='a4'?' selected':''}>Kertas A4 (3 slip)</option>
+      <option value="n80"${slipKertas==='n80'?' selected':''}>Nota 80mm</option>
+      <option value="n58"${slipKertas==='n58'?' selected':''}>Nota 58mm</option>
+    </select>
+  </div>${selW}
   <div class="cd">
-    <div class="ct"><i class="ti ti-file-invoice" aria-hidden="true"></i>Slip Gaji ${monthN[m]} ${y} — ${list.length} karyawan</div>`;
+    <div class="ct"><i class="ti ti-file-invoice" aria-hidden="true"></i>Slip ${mingguan?'Mingguan':'Bulanan'} ${monthN[m]} ${y} — ${list.length} karyawan</div>`;
   if(!list.length) html+=`<div style="padding:14px;font-size:12px;color:var(--tl);text-align:center">Belum ada karyawan aktif bulan ini</div>`;
   list.forEach(d=>{
-    html+=`<div class="li">
-      <div class="av">${initials(d.kr.nama)}</div>
-      <div style="flex:1;min-width:0"><div class="wn">${slipEsc(d.kr.nama)}</div>
-        <div class="ws">${d.kr.tipe==='bulanan'?'Bulanan':'Mingguan'} · hadir ${d.hadir} hari · lembur ${fmtMins(d.totL)}</div></div>
-      <div style="text-align:right;margin-right:8px;font-weight:700;color:var(--or);font-size:12px;white-space:nowrap">${fmtRp(d.total)}</div>
+    const w=mingguan?d.weeks[wi]:null;
+    const info=mingguan&&w?`${fmtMins(w.tM)} jam · lbr ${fmtMins(w.tL)}`:`hadir ${d.hadir} hr · lbr ${fmtMins(d.totL)}`;
+    const amt=mingguan&&w?w.gP+w.gL:d.total;
+    html+=`<div class="li" style="padding-top:7px;padding-bottom:7px;gap:6px;align-items:center">
+      <div style="flex:1;min-width:0;display:flex;align-items:baseline;gap:6px;white-space:nowrap;overflow:hidden">
+        <span class="wn" style="flex:0 1 auto;overflow:hidden;text-overflow:ellipsis">${slipEsc(d.kr.nama)}</span>
+        <span class="ws" style="flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:10px">${d.kr.tipe==='bulanan'?'Bln':'Mgg'} · ${info}</span>
+      </div>
+      <div style="text-align:right;font-weight:700;color:var(--or);font-size:12px;white-space:nowrap">${fmtRp(amt)}</div>
       <button class="bsm bsm-o" onclick="slipCetak('${k}','${d.kr.id}')" aria-label="Print slip"><i class="ti ti-printer" aria-hidden="true"></i></button>
     </div>`;
   });
+  const ket=slipKertas==='a4'?'1 lembar A4 berisi 3 slip. Print satuan tercetak di bagian atas lembar, sisanya bisa dipakai lagi.':`Nota ${slipKertas==='n58'?'58':'80'}mm: 1 karyawan = 1 struk. Di dialog print, pilih printer nota dan ukuran kertas sesuai gulungan.`;
   html+=`</div>
-  <div style="padding:6px 4px;font-size:11px;color:var(--tl);line-height:1.6">Total semua slip: <b style="color:var(--or)">${fmtRp(grand)}</b><br>1 lembar A4 berisi 3 slip. Print satuan tercetak di bagian atas lembar, sisanya bisa dipakai lagi.</div>`;
+  <div style="padding:6px 4px;font-size:11px;color:var(--tl);line-height:1.6">Total semua slip${mingguan?' (minggu ini)':''}: <b style="color:var(--or)">${fmtRp(grand)}</b><br>${ket}</div>`;
   document.getElementById('MC').innerHTML=html;
 }
 
@@ -2452,17 +2687,13 @@ function renderAbsenMenuSG() {
         <div class="mc-label">Lembur</div><div class="mc-sub">Jam tambahan</div>
       </div>
       ${canSeeGajiRekap()?`
-      <div class="menu-card green" onclick="pushNav({title:'Rekap Sawah Gondang',sub:'Bonus & lembur',renderFn:renderRekapSG,showBack:true})">
-        <div class="mc-icon-wrap" style="background:#edf7f1"><i class="ti ti-report" style="font-size:22px;color:#1a6b3c" aria-hidden="true"></i></div>
-        <div class="mc-label">Rekap</div><div class="mc-sub">Absen kalender Jawa</div>
-      </div>
       <div class="menu-card blue" onclick="pushNav({title:'Gaji Sawah Gondang',sub:'Kalkulasi otomatis',renderFn:renderGajiSG,showBack:true})">
         <div class="mc-icon-wrap" style="background:#eff6ff"><i class="ti ti-cash" style="font-size:22px;color:#1D4ED8" aria-hidden="true"></i></div>
         <div class="mc-label">Gaji</div><div class="mc-sub">Per minggu</div>
       </div>
-      <div class="menu-card gold" onclick="pushNav({title:'Slip Gaji Sawah Gondang',sub:'Cetak per bulan',renderFn:()=>renderSlipGaji('sg'),showBack:true})" style="grid-column:1/-1">
+      <div class="menu-card gold" onclick="pushNav({title:'Slip Gaji Sawah Gondang',sub:'Cetak per bulan',renderFn:()=>renderSlipGaji('sg'),showBack:true})">
         <div class="mc-icon-wrap" style="background:#fefce8"><i class="ti ti-file-invoice" style="font-size:22px;color:#b8820f" aria-hidden="true"></i></div>
-        <div class="mc-label">Slip Gaji</div><div class="mc-sub">Print semua / satuan · A4 isi 3 slip</div>
+        <div class="mc-label">Slip Gaji</div><div class="mc-sub">Bulanan / mingguan</div>
       </div>
       `:''}
       <div class="menu-card purple" onclick="pushNav({title:'Data Karyawan — Sawah Gondang',sub:'Kelola karyawan',renderFn:renderKaryawanSG,showBack:true})" style="grid-column:1/-1">
@@ -2476,7 +2707,7 @@ function renderAbsensiSG() {
   CURRENT_LOC = 4; CURRENT_AKK = true;
   clampToAbsenMonth();
   const _sl=mcScrollGet();
-  const days = getDays(currentMonth);
+  const days = getDaysGaji(currentMonth,true);
   const [y,m] = currentMonth.split('-').map(Number);
   let html = `<div class="legend-row">
     <div class="leg-item"><div class="leg-dot" style="background:#eff6ff;color:#1D4ED8">I</div>Ijin</div>
@@ -2492,18 +2723,19 @@ function renderAbsensiSG() {
   <select onchange="currentMonth=this.value;renderAbsensiSG()" class="sel-month" style="margin-bottom:10px">
     ${buildMonthOptsAbsen(currentMonth)}
   </select>
+  <div style="font-size:11px;color:var(--tl);margin-bottom:8px">Periode gaji (Sabtu–Jumat): <b>${periodeLbl(days)}</b></div>
   <div class="tbl-wrap tbl-scroll-y"><table><thead class="thead-sticky"><tr><th class="td-sticky">Nama</th>`;
-  days.forEach(({d,day})=>{
+  days.forEach(({d,day,ym:dym})=>{
     const whBg = day===0 ? 'background:#c0392b' : (day===6 ? 'background:#9c4507' : ''); // Minggu merah, Sabtu coklat (sama seperti Absen utama)
-    html+=`<th style="${whBg}">${d}<br>${dayN[day]}</th>`;
+    html+=`<th style="${whBg}">${tglHdr(d,dym,currentMonth)}<br>${dayN[day]}</th>`;
   });
-  html+=`<th>Jam</th></tr></thead><tbody>`;
+  html+=`<th>Jam</th><th>I</th><th>S</th><th>A</th><th>B</th></tr></thead><tbody>`;
   karyawanSG.forEach((kr,ki)=>{if(!krAktif(kr,currentMonth))return;
-    let tot=0;
+    let tot=0,cI=0,cS=0,cA=0,cB=0;
     html+=`<tr><td class="td-sticky" onclick="openAbsenBatchSG(${ki})" style="cursor:pointer">${kr.nama}</td>`;
-    days.forEach(({d,day})=>{
-      const k=`${currentMonth}-${karyawanSG[ki].id}-${d}`;
-      const v=(absenDataSG[k]||'').toUpperCase();
+    days.forEach(({d,day,ym:dym})=>{
+      const k=`${dym}-${karyawanSG[ki].id}-${d}`;
+      const v=(absenDataSG[k]||'').toUpperCase();if(v==='I')cI++;else if(v==='S')cS++;else if(v==='A')cA++;else if(v==='B')cB++;
       let st = day===0 ? 'background:rgba(192,57,43,.6);' : (day===6 ? 'background:#fdf8f5;' : '');
       if(absenStyle[v])st+=absenStyle[v];
       if(v&&!absenColors[v]){
@@ -2511,17 +2743,17 @@ function renderAbsensiSG() {
         if(!krParseJam(v)) st+='outline:2px solid #c0392b;outline-offset:-2px;';
         else if(parseTime(v)<480) st+='box-shadow:inset 0 -3px 0 0 #eab308;'; // di bawah 8 jam → garis kuning
       }
-      html+=`<td style="${st};cursor:pointer" onclick="openAbsenModalSG(${ki},${d},'${k}')">${v||''}</td>`;
+      html+=`<td style="${st};cursor:pointer" onclick="openAbsenModalSG(${ki},${d},'${k}','${dym}')">${v||''}</td>`;
     });
-    html+=`<td style="font-weight:700;color:var(--or)">${fmtMins(tot)}</td></tr>`;
+    html+=`<td style="font-weight:700;color:var(--or)">${fmtMins(tot)}</td>${cntCells(cI,cS,cA,cB)}</tr>`;
   });
   html+=`</tbody></table></div>`;
   document.getElementById('MC').innerHTML=html;
   mcScrollSet(_sl);
 }
 
-function openAbsenModalSG(ki,d,key){
-  const kr=karyawanSG[ki];const[y,m]=currentMonth.split('-').map(Number);
+function openAbsenModalSG(ki,d,key,ymD){
+  const kr=karyawanSG[ki];const[y,m]=(ymD||currentMonth).split('-').map(Number);
   const dt=new Date(y,m-1,d);const cur=(absenDataSG[key]||'').toUpperCase();
   moCtx={type:'absen-sg',key,ki,d};
   document.getElementById('mo-title').textContent='Input Absen';
@@ -2555,17 +2787,13 @@ function openAbsenModalSG(ki,d,key){
 function hapusAbsenSG(key){delete absenDataSG[key];hideMO();renderAbsensiSG();saveAbsenSG();toast('🗑️ Absen dihapus');}
 
 function openAbsenBatchSG(ki=-1){
-  const days=getDays(currentMonth);
+  const days=getDaysGaji(currentMonth,true);
   const [y,m]=currentMonth.split('-').map(Number);
   const krOpts=ki>=0
     ?`<div class="info-row"><span style="color:var(--tl)">Karyawan</span><span class="info-val">${karyawanSG[ki].nama}</span></div>`
     :`<div class="fg2"><label>Karyawan</label><select class="fi2" id="mo-kr">${karyawanSG.map((k,i)=>krAktif(k,currentMonth)?`<option value="${i}">${k.nama}</option>`:'').join('')}</select></div>`;
   moCtx={type:'absen-batch-sg',ki};
-  const todayD=new Date().getDate();
-  const mm=String(m).padStart(2,'0');
-  const minDate=`${y}-${mm}-01`;
-  const maxDate=`${y}-${mm}-${String(days.length).padStart(2,'0')}`;
-  const defDate=`${y}-${mm}-${String(todayD).padStart(2,'0')}`;
+  const {minDate,maxDate,defDate}=batchTglRange(days);
   document.getElementById('mo-title').textContent='Input Absen';
   document.getElementById('mo-body').innerHTML=`${krOpts}
     <div class="fg2"><label>Tanggal</label>
@@ -2591,7 +2819,7 @@ function renderLemburSG(){
   CURRENT_LOC = 4; CURRENT_AKK = true;
   clampToAbsenMonth();
   const _sl=mcScrollGet();
-  const days=getDays(currentMonth);const[y,m]=currentMonth.split('-').map(Number);
+  const days=getDaysGaji(currentMonth,true);const[y,m]=currentMonth.split('-').map(Number);
   let html=`<div style="display:flex;gap:6px;margin-bottom:8px">
     <button class="btn-save" style="flex:1;padding:9px 14px;font-size:13px;border:none;cursor:pointer" onclick="openLemburBatchSG()"><i class="ti ti-plus" aria-hidden="true"></i> Input Lembur</button>
     <button class="btn-print" onclick="printLemburSG()"><i class="ti ti-printer"></i> Print</button>
@@ -2599,17 +2827,18 @@ function renderLemburSG(){
   <select onchange="currentMonth=this.value;renderLemburSG()" class="sel-month" style="margin-bottom:8px">
     ${buildMonthOptsAbsen(currentMonth)}
   </select>
+  <div style="font-size:11px;color:var(--tl);margin-bottom:8px">Periode gaji (Sabtu–Jumat): <b>${periodeLbl(days)}</b></div>
   <p style="font-size:11px;color:var(--tl);margin-bottom:8px">Tabel dalam menit. Ketuk nama untuk input cepat.</p>
   <div class="tbl-wrap tbl-scroll-y"><table><thead class="thead-sticky"><tr><th class="td-sticky">Nama</th>`;
-  days.forEach(({d,day})=>{const we=day===0||day===6;html+=`<th style="${we?'background:#9c4507':''}">${d}<br>${dayN[day]}</th>`;});
+  days.forEach(({d,day,ym:dym})=>{const we=day===0||day===6;html+=`<th style="${we?'background:#9c4507':''}">${tglHdr(d,dym,currentMonth)}<br>${dayN[day]}</th>`;});
   html+=`<th>Total</th></tr></thead><tbody>`;
   karyawanSG.forEach((kr,ki)=>{if(!krAktif(kr,currentMonth))return;
     let tot=0;
     html+=`<tr><td class="td-sticky" onclick="openLemburBatchSG(${ki})" style="cursor:pointer">${kr.nama}</td>`;
-    days.forEach(({d,day})=>{
-      const k=`L-${currentMonth}-${karyawanSG[ki].id}-${d}`;const v=lemburDataSG[k]||'';if(v)tot+=parseInt(v)||0;
+    days.forEach(({d,day,ym:dym})=>{
+      const k=`L-${dym}-${karyawanSG[ki].id}-${d}`;const v=lemburDataSG[k]||'';if(v)tot+=parseInt(v)||0;
       const we=day===0||day===6;
-      html+=`<td style="${we?'background:#fdf8f5':''}cursor:pointer;${v?'color:var(--or);font-weight:700':''}" onclick="openLemburModalSG(${ki},${d},'${k}')">${v||''}</td>`;
+      html+=`<td style="${we?'background:#fdf8f5':''}cursor:pointer;${v?'color:var(--or);font-weight:700':''}" onclick="openLemburModalSG(${ki},${d},'${k}','${dym}')">${v||''}</td>`;
     });
     html+=`<td style="font-weight:700;color:var(--or)">${tot||'-'}</td></tr>`;
   });
@@ -2617,8 +2846,8 @@ function renderLemburSG(){
   document.getElementById('MC').innerHTML=html;
   mcScrollSet(_sl);
 }
-function openLemburModalSG(ki,d,key){
-  const kr=karyawanSG[ki];const[y,m]=currentMonth.split('-').map(Number);
+function openLemburModalSG(ki,d,key,ymD){
+  const kr=karyawanSG[ki];const[y,m]=(ymD||currentMonth).split('-').map(Number);
   const dt=new Date(y,m-1,d);const cur=lemburDataSG[key]||'';
   moCtx={type:'lembur-sg',key};
   document.getElementById('mo-title').textContent='Input Lembur';
@@ -2637,17 +2866,13 @@ function openLemburModalSG(ki,d,key){
 }
 function hapusLemburSG(key){delete lemburDataSG[key];hideMO();renderLemburSG();saveLemburSG();toast('🗑️ Lembur dihapus');}
 function openLemburBatchSG(ki=-1){
-  const days=getDays(currentMonth);
+  const days=getDaysGaji(currentMonth,true);
   const [y,m]=currentMonth.split('-').map(Number);
   const krOpts=ki>=0
     ?`<div class="info-row"><span style="color:var(--tl)">Karyawan</span><span class="info-val">${karyawanSG[ki].nama}</span></div>`
     :`<div class="fg2"><label>Karyawan</label><select class="fi2" id="mo-kr-l">${karyawanSG.map((k,i)=>krAktif(k,currentMonth)?`<option value="${i}">${k.nama}</option>`:'').join('')}</select></div>`;
   moCtx={type:'lembur-batch-sg',ki};
-  const todayD=new Date().getDate();
-  const mm=String(m).padStart(2,'0');
-  const minDate=`${y}-${mm}-01`;
-  const maxDate=`${y}-${mm}-${String(days.length).padStart(2,'0')}`;
-  const defDate=`${y}-${mm}-${String(todayD).padStart(2,'0')}`;
+  const {minDate,maxDate,defDate}=batchTglRange(days);
   document.getElementById('mo-title').textContent='Input Lembur';
   document.getElementById('mo-body').innerHTML=`${krOpts}
     <div class="fg2"><label>Tanggal</label>
@@ -2774,7 +2999,7 @@ function renderGajiSG(){
   if(!canSeeGajiRekap()){ toast('⛔ Tidak punya akses'); goBack(); return; }
   CURRENT_LOC = 4;
   clampToAbsenMonth();
-  const days=getDays(currentMonth);const wks=getWeeks(days);const[y,m]=currentMonth.split('-').map(Number);
+  const days=getDaysGaji(currentMonth,true);const wks=getWeeksGaji(days);const[y,m]=currentMonth.split('-').map(Number);
   // month selector prepend
   let monthSel=`<div style="display:flex;gap:6px;margin-bottom:12px">
     <select onchange="currentMonth=this.value;renderGajiSG()" class="sel-month" style="flex:1">
@@ -2788,10 +3013,10 @@ function renderGajiSG(){
     let totalGaji=0, totalLem=0;
     const weeks = wks.map((wk,wi)=>{
       let tM=0,tL=0;
-      wk.forEach(d=>{
-        const v=(absenDataSG[`${currentMonth}-${karyawanSG[ki].id}-${d}`]||'').toUpperCase();
+      wk.forEach((d,_wi)=>{const dym=wk.ym[_wi];
+        const v=(absenDataSG[`${dym}-${karyawanSG[ki].id}-${d}`]||'').toUpperCase();
         if(v&&!absenColors[v])tM+=parseTime(v);
-        tL+=parseInt(lemburDataSG[`L-${currentMonth}-${karyawanSG[ki].id}-${d}`]||0);
+        tL+=parseInt(lemburDataSG[`L-${dym}-${karyawanSG[ki].id}-${d}`]||0);
       });
       const gP=Math.round(krGaji(kr,currentMonth)*(tM/480));
       const gL=Math.round(tL*(rateLemburSG(currentMonth)/60));
@@ -2801,7 +3026,7 @@ function renderGajiSG(){
     return {kr,ki,weeks,totalGaji,totalLem};
   });
 
-  const wkHeaders = wks.map((wk,i)=>`<th colspan="2" style="text-align:center">Minggu ${i+1}<br><span style="font-weight:400;font-size:9px">${wk[0]}–${wk[wk.length-1]}</span></th>`).join('');
+  const wkHeaders = wks.map((wk,i)=>`<th colspan="2" style="text-align:center">Minggu ${i+1}<br><span style="font-weight:400;font-size:9px">${wkLbl(wk)}</span></th>`).join('');
   const wkSubHeaders = wks.map(()=>`<th style="font-size:9px">Pokok</th><th style="font-size:9px">Lembur</th>`).join('');
 
   let html=`
@@ -2825,7 +3050,7 @@ function renderGajiSG(){
   krData.forEach(({kr,weeks,totalGaji})=>{
     grandTotal+=totalGaji;
     html+=`<tr>
-      <td class="td-sticky" style="font-weight:700;min-width:110px;max-width:130px;white-space:normal">${kr.nama}<br><span class="badge ${kr.tipe==='bulanan'?'b-bl':'b-or'}" style="font-size:9px;margin-top:2px;display:inline-block">${kr.tipe==='bulanan'?'Bln':'Mgg'}</span></td>
+      <td class="td-sticky" style="font-weight:700;min-width:110px;white-space:nowrap">${kr.nama} <span class="badge ${kr.tipe==='bulanan'?'b-bl':'b-or'}" style="font-size:9px;margin-left:4px">${kr.tipe==='bulanan'?'Bln':'Mgg'}</span></td>
       <td style="font-weight:700;color:var(--or);text-align:center">${fmtRp(totalGaji)}</td>
       ${weeks.map(w=>`<td style="text-align:center">${w.gP?fmtRp(w.gP):'-'}</td><td style="text-align:center;color:${w.gL?'#1D4ED8':'var(--tl)'}">${w.gL?fmtRp(w.gL):'-'}</td>`).join('')}
     </tr>`;
@@ -2890,12 +3115,12 @@ function renderPanen(t){
     const we=day===0||day===6;let tot=0;if(!wStart)wStart=d;
     const hasDat=bunga.some((_,bi)=>panenData[t][`P-${currentMonth}-${t}-${d}-${bi}`])||panenData[t][`P-${currentMonth}-${t}-${d}-rusak`];
     html+=`<tr style="cursor:pointer" onclick="openPanenMO(${t},${d})"><td class="td-sticky" style="${we?'background:#fdf8f5;':''}font-weight:600;white-space:nowrap">${d} <span style="font-size:9px;color:var(--tl);font-weight:500">${dayN[day]}</span></td>`;
-    bunga.forEach((_,bi)=>{const v=parseInt(panenData[t][`P-${currentMonth}-${t}-${d}-${bi}`]||0);tot+=v;wB[bi]+=v;html+=`<td style="${v?'color:var(--or)':''}">${v||''}</td>`;});
+    bunga.forEach((_,bi)=>{const v=parseInt(panenData[t][`P-${currentMonth}-${t}-${d}-${bi}`]||0);tot+=v;wB[bi]+=v;html+=`<td style="${v?'color:var(--or)':''}">${fmtN(v)}</td>`;});
     const rk=parseInt(panenData[t][`P-${currentMonth}-${t}-${d}-rusak`]||0);
-    html+=`<td style="font-weight:700;color:var(--or)">${tot||''}</td><td style="${rk?'color:#c0392b':''}">${rk||''}</td></tr>`;
+    html+=`<td style="font-weight:700;color:var(--or)">${fmtN(tot)}</td><td style="${rk?'color:#c0392b':''}">${fmtN(rk)}</td></tr>`;
     wTot+=tot;wRk+=rk;
     if(day===0||di===days.length-1){ // habis Minggu (atau akhir bulan) → baris Jumlah
-      html+=`<tr style="background:var(--orp)"><td class="td-sticky" style="background:var(--orp);font-weight:700;white-space:nowrap">Jumlah <span style="font-size:9px;color:var(--tl);font-weight:500">${wStart===d?d:wStart+'–'+d}</span></td>${wB.map(v=>`<td style="font-weight:700;color:var(--or)">${v||''}</td>`).join('')}<td style="font-weight:700;color:var(--or)">${wTot||''}</td><td style="font-weight:700;color:#c0392b">${wRk||''}</td></tr>`;
+      html+=`<tr style="background:var(--orp)"><td class="td-sticky" style="background:var(--orp);font-weight:700;white-space:nowrap">Jumlah <span style="font-size:9px;color:var(--tl);font-weight:500">${wStart===d?d:wStart+'–'+d}</span></td>${wB.map(v=>`<td style="font-weight:700;color:var(--or)">${fmtN(v)}</td>`).join('')}<td style="font-weight:700;color:var(--or)">${fmtN(wTot)}</td><td style="font-weight:700;color:#c0392b">${fmtN(wRk)}</td></tr>`;
       wB=bunga.map(()=>0);wTot=0;wRk=0;wStart=0;
     }
   });
@@ -2989,12 +3214,10 @@ function renderPanenRekap(){
         <th class="td-sticky">Tgl</th>
         ${bunga.map(b=>`<th style="min-width:50px">${b.split(' ')[0]}</th>`).join('')}
         <th style="min-width:50px">Total</th>
-        <th style="min-width:40px">Rusak<br>T1</th>
-        <th style="min-width:40px">Rusak<br>T2</th>
-        <th style="min-width:40px">Rusak<br>T3</th>
+        <th style="min-width:50px">Rusak</th>
       </tr></thead>
       <tbody>`;
-  let grandTot=0;const grandB=bunga.map(()=>0);
+  let grandTot=0,grandR=0;const grandB=bunga.map(()=>0);
   let wB=bunga.map(()=>0),wTot=0,wR=[0,0,0],wStart=0;
   days.forEach(({d,day},di)=>{
     const we=day===0||day===6;
@@ -3003,24 +3226,24 @@ function renderPanenRekap(){
     const rowTot=bTot.reduce((a,b)=>a+b,0);
     bTot.forEach((v,i)=>{grandB[i]+=v;wB[i]+=v;});grandTot+=rowTot;wTot+=rowTot;
     const rusakT=[1,2,3].map(t=>parseInt(panenData[t]&&panenData[t][`P-${currentMonth}-${t}-${d}-rusak`]||0));
-    rusakT.forEach((r,i)=>wR[i]+=r);
+    rusakT.forEach((r,i)=>wR[i]+=r);const rusakSum=rusakT.reduce((a,b)=>a+b,0);grandR+=rusakSum;
     if(rowTot||rusakT.some(r=>r)){
       html+=`<tr><td class="td-sticky" style="${we?'background:#fdf8f5;':''}font-weight:600;white-space:nowrap">${d} <span style="font-size:9px;color:var(--tl);font-weight:500">${dayN[day]}</span></td>`;
-      bTot.forEach(v=>html+=`<td style="${v?'color:var(--or)':''}">${v||''}</td>`);
-      html+=`<td style="font-weight:700;color:var(--or)">${rowTot||''}</td>`;
-      rusakT.forEach(r=>html+=`<td style="${r?'color:#c0392b':''}">${r||''}</td>`);
+      bTot.forEach(v=>html+=`<td style="${v?'color:var(--or)':''}">${fmtN(v)}</td>`);
+      html+=`<td style="font-weight:700;color:var(--or)">${fmtN(rowTot)}</td>`;
+      html+=`<td style="${rusakSum?'color:#c0392b':''}">${fmtN(rusakSum)}</td>`;
       html+=`</tr>`;
     }
     if(day===0||di===days.length-1){ // habis Minggu (atau akhir bulan) → baris Jumlah
       if(wTot||wR.some(r=>r)){
-        html+=`<tr style="background:var(--orp)"><td class="td-sticky" style="background:var(--orp);font-weight:700;white-space:nowrap">Jumlah <span style="font-size:9px;color:var(--tl);font-weight:500">${wStart===d?d:wStart+'–'+d}</span></td>${wB.map(v=>`<td style="font-weight:700;color:var(--or)">${v||''}</td>`).join('')}<td style="font-weight:700;color:var(--or)">${wTot||''}</td>${wR.map(r=>`<td style="font-weight:700;color:#c0392b">${r||''}</td>`).join('')}</tr>`;
+        html+=`<tr style="background:var(--orp)"><td class="td-sticky" style="background:var(--orp);font-weight:700;white-space:nowrap">Jumlah <span style="font-size:9px;color:var(--tl);font-weight:500">${wStart===d?d:wStart+'–'+d}</span></td>${wB.map(v=>`<td style="font-weight:700;color:var(--or)">${fmtN(v)}</td>`).join('')}<td style="font-weight:700;color:var(--or)">${fmtN(wTot)}</td><td style="font-weight:700;color:#c0392b">${fmtN(wR.reduce((a,b)=>a+b,0))}</td></tr>`;
       }
       wB=bunga.map(()=>0);wTot=0;wR=[0,0,0];wStart=0;
     }
   });
   html+=`<tr style="background:var(--orp)"><td class="td-sticky" style="font-weight:700;background:var(--orp)">Total</td>`;
-  grandB.forEach(v=>html+=`<td style="font-weight:700;color:var(--or)">${v||''}</td>`);
-  html+=`<td style="font-weight:700;color:var(--or)">${grandTot||''}</td><td></td><td></td><td></td></tr>`;
+  grandB.forEach(v=>html+=`<td style="font-weight:700;color:var(--or)">${fmtN(v)}</td>`);
+  html+=`<td style="font-weight:700;color:var(--or)">${fmtN(grandTot)}</td><td style="font-weight:700;color:#c0392b">${fmtN(grandR)}</td></tr>`;
   html+=`</tbody></table></div></div>`;
   document.getElementById('MC').innerHTML=html;
 }
@@ -3789,7 +4012,7 @@ function saveMO(){
     if(!d){toast('❌ Pilih tanggal dulu');return;}
     const j=document.getElementById('mo-jenis2').value;
     const jam=document.getElementById('mo-jam2')?document.getElementById('mo-jam2').value:'';
-    absenData[`${currentMonth}-${karyawan[ki].id}-${d}`]=j==='jam'?jam:j;hideMO();renderAbsensi();saveAbsen();toast('✅ Absen disimpan');
+    absenData[`${tglVal.slice(0,7)}-${karyawan[ki].id}-${d}`]=j==='jam'?jam:j;hideMO();renderAbsensi();saveAbsen();toast('✅ Absen disimpan');
   } else if(mc.type==='lembur'){
     lemburData[mc.key]=document.getElementById('mo-lem').value;hideMO();renderLembur();saveLembur();toast('✅ Lembur disimpan');
   } else if(mc.type==='lembur-batch'){
@@ -3797,7 +4020,7 @@ function saveMO(){
     const tglVal=document.getElementById('mo-tgl-l').value;
     const d=tglVal?parseInt(tglVal.split('-')[2]):0;
     if(!d){toast('❌ Pilih tanggal dulu');return;}
-    lemburData[`L-${currentMonth}-${karyawan[ki].id}-${d}`]=document.getElementById('mo-lem-b').value;hideMO();renderLembur();saveLembur();toast('✅ Lembur disimpan');
+    lemburData[`L-${tglVal.slice(0,7)}-${karyawan[ki].id}-${d}`]=document.getElementById('mo-lem-b').value;hideMO();renderLembur();saveLembur();toast('✅ Lembur disimpan');
   } else if(mc.type==='lembur-rate'){
     const nr=parseInt(document.getElementById('mo-lembur-rate').value);
     if(!nr||nr<0){toast('❌ Tarif tidak valid');return;}
@@ -3813,7 +4036,7 @@ function saveMO(){
     if(!d){toast('❌ Pilih tanggal dulu');return;}
     const j=document.getElementById('mo-jenis2').value;
     const jam=document.getElementById('mo-jam2')?document.getElementById('mo-jam2').value:'';
-    absenDataSG[`${currentMonth}-${karyawanSG[ki].id}-${d}`]=j==='jam'?jam:j;hideMO();renderAbsensiSG();saveAbsenSG();toast('✅ Absen disimpan');
+    absenDataSG[`${tglVal.slice(0,7)}-${karyawanSG[ki].id}-${d}`]=j==='jam'?jam:j;hideMO();renderAbsensiSG();saveAbsenSG();toast('✅ Absen disimpan');
   } else if(mc.type==='lembur-sg'){
     lemburDataSG[mc.key]=document.getElementById('mo-lem').value;hideMO();renderLemburSG();saveLemburSG();toast('✅ Lembur disimpan');
   } else if(mc.type==='lembur-batch-sg'){
@@ -3821,7 +4044,7 @@ function saveMO(){
     const tglVal=document.getElementById('mo-tgl-l').value;
     const d=tglVal?parseInt(tglVal.split('-')[2]):0;
     if(!d){toast('❌ Pilih tanggal dulu');return;}
-    lemburDataSG[`L-${currentMonth}-${karyawanSG[ki].id}-${d}`]=document.getElementById('mo-lem-b').value;hideMO();renderLemburSG();saveLemburSG();toast('✅ Lembur disimpan');
+    lemburDataSG[`L-${tglVal.slice(0,7)}-${karyawanSG[ki].id}-${d}`]=document.getElementById('mo-lem-b').value;hideMO();renderLemburSG();saveLemburSG();toast('✅ Lembur disimpan');
   } else if(mc.type==='lembur-rate-sg'){
     const nr=parseInt(document.getElementById('mo-lembur-rate').value);
     if(!nr||nr<0){toast('❌ Tarif tidak valid');return;}
@@ -3987,7 +4210,6 @@ const PX = {
     .kas-row{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #e8d5c0;font-size:9px}
     .kas-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
     @media print{
-      @page{size:A4 landscape;margin:12mm}
       body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     }
   </style>`,
@@ -4013,36 +4235,69 @@ const PX = {
 
   close() { return `</body></html>`; },
 
-  doOpen(html) {
+  // opts.direct = true → langsung cetak (dipakai slip gaji, layout-nya sudah tetap)
+  doOpen(html, opts={}) {
     const w = window.open('','_blank','width=900,height=700');
     if(!w){toast('❌ Popup diblokir browser');return;}
     w.document.write(html);
     w.document.close();
-    w.onload = ()=>{ w.focus(); w.print(); };
+    if(opts.direct){ w.onload = ()=>{ w.focus(); w.print(); }; return; }
+    PX.toolbar(w);
+  },
+  // Toolbar pilih Potret/Lanskap + tombol Cetak. Tabel yang terlalu lebar otomatis diperkecil agar muat 1 halaman.
+  toolbar(w){
+    const d=w.document;
+    let ori='portrait'; try{ ori=localStorage.getItem('wb_print_ori')||'portrait'; }catch(e){}
+    const st=d.createElement('style');
+    st.textContent='@media screen{body{margin:0 auto!important;padding:64px 0 24px}#pxbar{position:fixed;top:0;left:0;right:0;z-index:99;display:flex;gap:8px;align-items:center;justify-content:center;padding:10px;background:#1a0e05}#pxbar button{font:700 14px Arial,sans-serif;padding:9px 16px;border:0;border-radius:8px;background:#fff;color:#1a0e05;cursor:pointer}#pxbar button.on{background:#E8650A;color:#fff}#pxbar button.go{background:#16a34a;color:#fff}}@media print{#pxbar{display:none!important}}';
+    const pg=d.createElement('style');
+    d.head.appendChild(st); d.head.appendChild(pg);
+    const bar=d.createElement('div'); bar.id='pxbar';
+    bar.innerHTML='<button data-o="portrait">📄 Potret</button><button data-o="landscape">🖼️ Lanskap</button><button class="go">🖨️ Cetak</button>';
+    d.body.insertBefore(bar,d.body.firstChild);
+    const fit=()=>{
+      const tabs=[...d.querySelectorAll('table')];
+      tabs.forEach(t=>{t.style.zoom=1;});
+      const W=d.body.clientWidth;
+      tabs.forEach(t=>{const tw=t.getBoundingClientRect().width; if(tw>W+1) t.style.zoom=(W/tw).toFixed(3);});
+    };
+    const apply=o=>{
+      ori=o; try{ localStorage.setItem('wb_print_ori',o); }catch(e){}
+      pg.textContent='@page{size:A4 '+o+';margin:10mm}';
+      d.body.style.width=(o==='portrait'?'190mm':'277mm');
+      bar.querySelectorAll('button[data-o]').forEach(b=>b.classList.toggle('on',b.dataset.o===o));
+      fit();
+      let mv=d.querySelector('meta[name=viewport]');
+      if(!mv){mv=d.createElement('meta');mv.name='viewport';d.head.appendChild(mv);}
+      mv.content='width='+Math.max(d.body.scrollWidth+16,600);
+    };
+    bar.onclick=e=>{const b=e.target.closest('button'); if(!b)return; if(b.dataset.o) apply(b.dataset.o); else w.print();};
+    apply(ori);
+    w.addEventListener('load',()=>apply(ori));
   }
 };
 
 // ── PRINT ABSENSI ─────────────────────────────────────────
 function printAbsensi() {
-  const days = getDays(currentMonth);
+  const days = getDaysGaji(currentMonth,false);
   const [y,m] = currentMonth.split('-').map(Number);
   const mn = monthN[m];
 
   let tHead = `<tr><th class="l" style="min-width:70px">Nama</th>`;
-  days.forEach(({d,day})=>{
+  days.forEach(({d,day,ym:dym})=>{
     const we=day===0||day===6;
-    tHead+=`<th style="${we?'background:rgba(0,0,0,.45)':''}min-width:14px">${d}</th>`;
+    tHead+=`<th style="${we?'background:rgba(0,0,0,.45)':''}min-width:14px">${tglHdrP(d,dym)}</th>`;
   });
-  tHead+=`<th>Jam</th></tr>`;
+  tHead+=`<th>Jam</th><th>I</th><th>S</th><th>A</th><th>B</th></tr>`;
 
   const STATUS_CLR={I:'#1D4ED8',S:'#15803D',A:'#c0392b',B:'#9333EA'};
   let tBody='';
   karyawan.forEach((kr,ki)=>{if(!krAktif(kr,currentMonth))return;
-    let tot=0;
+    let tot=0,cI=0,cS=0,cA=0,cB=0;
     let row=`<tr><td>${kr.nama}</td>`;
-    days.forEach(({d,day})=>{
-      const k=`${currentMonth}-${karyawan[ki].id}-${d}`;
-      const v=(absenData[k]||'').toUpperCase();
+    days.forEach(({d,day,ym:dym})=>{
+      const k=`${dym}-${karyawan[ki].id}-${d}`;
+      const v=(absenData[k]||'').toUpperCase();if(v==='I')cI++;else if(v==='S')cS++;else if(v==='A')cA++;else if(v==='B')cB++;
       const we=day===0||day===6;
       let bg=we?'background:#f5f5f5;':'';
       let clr='';
@@ -4050,7 +4305,7 @@ function printAbsensi() {
       if(v&&!absenColors[v]){tot+=parseTime(v);}
       row+=`<td class="c" style="${bg+clr}font-size:8px">${v||''}</td>`;
     });
-    row+=`<td class="c" style="font-weight:700;color:#C2500A">${fmtMins(tot)||'-'}</td></tr>`;
+    row+=`<td class="c" style="font-weight:700;color:#C2500A">${fmtMins(tot)||'-'}</td>${cntCellsP(cI,cS,cA,cB)}</tr>`;
     tBody+=row;
   });
 
@@ -4071,17 +4326,17 @@ function printAbsensi() {
 
 // ── PRINT GAJI ────────────────────────────────────────────
 function printGaji() {
-  const days=getDays(currentMonth);const wks=getWeeks(days);
+  const days=getDaysGaji(currentMonth,false);const wks=getWeeksGaji(days);
   const [y,m]=currentMonth.split('-').map(Number); const mn=monthN[m];
 
   const krData=karyawan.map((kr,ki)=>({kr,ki})).filter(({kr})=>krAktif(kr,currentMonth)).map(({kr,ki})=>{
     let totalGaji=0;
     const weeks=wks.map(wk=>{
       let tM=0,tL=0;
-      wk.forEach(d=>{
-        const v=(absenData[`${currentMonth}-${karyawan[ki].id}-${d}`]||'').toUpperCase();
+      wk.forEach((d,_wi)=>{const dym=wk.ym[_wi];
+        const v=(absenData[`${dym}-${karyawan[ki].id}-${d}`]||'').toUpperCase();
         if(v&&!absenColors[v])tM+=parseTime(v);
-        tL+=parseInt(lemburData[`L-${currentMonth}-${karyawan[ki].id}-${d}`]||0);
+        tL+=parseInt(lemburData[`L-${dym}-${karyawan[ki].id}-${d}`]||0);
       });
       const gP=Math.round(krGaji(kr,currentMonth)*(tM/480));
       const gL=Math.round(tL*(rateLembur(currentMonth)/60));
@@ -4092,7 +4347,7 @@ function printGaji() {
   });
   const grandTotal=krData.reduce((s,d)=>s+d.totalGaji,0);
 
-  let wkH=wks.map((wk,i)=>`<th colspan="2">Minggu ${i+1} (${wk[0]}-${wk[wk.length-1]})</th>`).join('');
+  let wkH=wks.map((wk,i)=>`<th colspan="2">Minggu ${i+1} (${wkLbl(wk)})</th>`).join('');
   let wkSub=wks.map(()=>`<th>Pokok</th><th>Lembur</th>`).join('');
   let tBody='';
   krData.forEach(({kr,weeks,totalGaji})=>{
@@ -4130,19 +4385,19 @@ function printGaji() {
 
 // ── PRINT LEMBUR ──────────────────────────────────────────
 function printLembur() {
-  const days=getDays(currentMonth);
+  const days=getDaysGaji(currentMonth,false);
   const [y,m]=currentMonth.split('-').map(Number); const mn=monthN[m];
 
   let tHead=`<tr><th class="l">Nama</th>`;
-  days.forEach(({d,day})=>{const we=day===0||day===6;tHead+=`<th style="${we?'background:rgba(0,0,0,.45)':''}font-size:8px">${d}</th>`;});
+  days.forEach(({d,day,ym:dym})=>{const we=day===0||day===6;tHead+=`<th style="${we?'background:rgba(0,0,0,.45)':''}font-size:8px">${tglHdrP(d,dym)}</th>`;});
   tHead+=`<th>Total</th></tr>`;
 
   let tBody='';
   karyawan.forEach((kr,ki)=>{if(!krAktif(kr,currentMonth))return;
     let tot=0;
     let row=`<tr><td>${kr.nama}</td>`;
-    days.forEach(({d})=>{
-      const k=`L-${currentMonth}-${karyawan[ki].id}-${d}`;const v=lemburData[k]||'';
+    days.forEach(({d,ym:dym})=>{
+      const k=`L-${dym}-${karyawan[ki].id}-${d}`;const v=lemburData[k]||'';
       if(v)tot+=parseInt(v)||0;
       row+=`<td class="c" style="${v?'color:#C2500A;font-weight:700':''}">${v||''}</td>`;
     });
@@ -4159,25 +4414,25 @@ function printLembur() {
 
 // ── PRINT ABSEN/GAJI/LEMBUR — SAWAH GONDANG ───────────────
 function printAbsensiSG() {
-  const days = getDays(currentMonth);
+  const days = getDaysGaji(currentMonth,true);
   const [y,m] = currentMonth.split('-').map(Number);
   const mn = monthN[m];
 
   let tHead = `<tr><th class="l" style="min-width:70px">Nama</th>`;
-  days.forEach(({d,day})=>{
+  days.forEach(({d,day,ym:dym})=>{
     const we=day===0||day===6;
-    tHead+=`<th style="${we?'background:rgba(0,0,0,.45)':''}min-width:14px">${d}</th>`;
+    tHead+=`<th style="${we?'background:rgba(0,0,0,.45)':''}min-width:14px">${tglHdrP(d,dym)}</th>`;
   });
-  tHead+=`<th>Jam</th></tr>`;
+  tHead+=`<th>Jam</th><th>I</th><th>S</th><th>A</th><th>B</th></tr>`;
 
   const STATUS_CLR={I:'#1D4ED8',S:'#15803D',A:'#c0392b',B:'#9333EA'};
   let tBody='';
   karyawanSG.forEach((kr,ki)=>{if(!krAktif(kr,currentMonth))return;
-    let tot=0;
+    let tot=0,cI=0,cS=0,cA=0,cB=0;
     let row=`<tr><td>${kr.nama}</td>`;
-    days.forEach(({d,day})=>{
-      const k=`${currentMonth}-${karyawanSG[ki].id}-${d}`;
-      const v=(absenDataSG[k]||'').toUpperCase();
+    days.forEach(({d,day,ym:dym})=>{
+      const k=`${dym}-${karyawanSG[ki].id}-${d}`;
+      const v=(absenDataSG[k]||'').toUpperCase();if(v==='I')cI++;else if(v==='S')cS++;else if(v==='A')cA++;else if(v==='B')cB++;
       const we=day===0||day===6;
       let bg=we?'background:#f5f5f5;':'';
       let clr='';
@@ -4185,7 +4440,7 @@ function printAbsensiSG() {
       if(v&&!absenColors[v]){tot+=parseTime(v);}
       row+=`<td class="c" style="${bg+clr}font-size:8px">${v||''}</td>`;
     });
-    row+=`<td class="c" style="font-weight:700;color:#C2500A">${fmtMins(tot)||'-'}</td></tr>`;
+    row+=`<td class="c" style="font-weight:700;color:#C2500A">${fmtMins(tot)||'-'}</td>${cntCellsP(cI,cS,cA,cB)}</tr>`;
     tBody+=row;
   });
 
@@ -4206,17 +4461,17 @@ function printAbsensiSG() {
 
 // ── PRINT GAJI ────────────────────────────────────────────
 function printGajiSG() {
-  const days=getDays(currentMonth);const wks=getWeeks(days);
+  const days=getDaysGaji(currentMonth,true);const wks=getWeeksGaji(days);
   const [y,m]=currentMonth.split('-').map(Number); const mn=monthN[m];
 
   const krData=karyawanSG.map((kr,ki)=>({kr,ki})).filter(({kr})=>krAktif(kr,currentMonth)).map(({kr,ki})=>{
     let totalGaji=0;
     const weeks=wks.map(wk=>{
       let tM=0,tL=0;
-      wk.forEach(d=>{
-        const v=(absenDataSG[`${currentMonth}-${karyawanSG[ki].id}-${d}`]||'').toUpperCase();
+      wk.forEach((d,_wi)=>{const dym=wk.ym[_wi];
+        const v=(absenDataSG[`${dym}-${karyawanSG[ki].id}-${d}`]||'').toUpperCase();
         if(v&&!absenColors[v])tM+=parseTime(v);
-        tL+=parseInt(lemburDataSG[`L-${currentMonth}-${karyawanSG[ki].id}-${d}`]||0);
+        tL+=parseInt(lemburDataSG[`L-${dym}-${karyawanSG[ki].id}-${d}`]||0);
       });
       const gP=Math.round(krGaji(kr,currentMonth)*(tM/480));
       const gL=Math.round(tL*(rateLemburSG(currentMonth)/60));
@@ -4227,7 +4482,7 @@ function printGajiSG() {
   });
   const grandTotal=krData.reduce((s,d)=>s+d.totalGaji,0);
 
-  let wkH=wks.map((wk,i)=>`<th colspan="2">Minggu ${i+1} (${wk[0]}-${wk[wk.length-1]})</th>`).join('');
+  let wkH=wks.map((wk,i)=>`<th colspan="2">Minggu ${i+1} (${wkLbl(wk)})</th>`).join('');
   let wkSub=wks.map(()=>`<th>Pokok</th><th>Lembur</th>`).join('');
   let tBody='';
   krData.forEach(({kr,weeks,totalGaji})=>{
@@ -4265,19 +4520,19 @@ function printGajiSG() {
 
 // ── PRINT LEMBUR ──────────────────────────────────────────
 function printLemburSG() {
-  const days=getDays(currentMonth);
+  const days=getDaysGaji(currentMonth,true);
   const [y,m]=currentMonth.split('-').map(Number); const mn=monthN[m];
 
   let tHead=`<tr><th class="l">Nama</th>`;
-  days.forEach(({d,day})=>{const we=day===0||day===6;tHead+=`<th style="${we?'background:rgba(0,0,0,.45)':''}font-size:8px">${d}</th>`;});
+  days.forEach(({d,day,ym:dym})=>{const we=day===0||day===6;tHead+=`<th style="${we?'background:rgba(0,0,0,.45)':''}font-size:8px">${tglHdrP(d,dym)}</th>`;});
   tHead+=`<th>Total</th></tr>`;
 
   let tBody='';
   karyawanSG.forEach((kr,ki)=>{if(!krAktif(kr,currentMonth))return;
     let tot=0;
     let row=`<tr><td>${kr.nama}</td>`;
-    days.forEach(({d})=>{
-      const k=`L-${currentMonth}-${karyawanSG[ki].id}-${d}`;const v=lemburDataSG[k]||'';
+    days.forEach(({d,ym:dym})=>{
+      const k=`L-${dym}-${karyawanSG[ki].id}-${d}`;const v=lemburDataSG[k]||'';
       if(v)tot+=parseInt(v)||0;
       row+=`<td class="c" style="${v?'color:#C2500A;font-weight:700':''}">${v||''}</td>`;
     });
@@ -4300,9 +4555,9 @@ function printPanen() {
   // Rekap gabungan 3 tempat
   let rekapH=`<tr><th class="l">Tanggal</th>
     ${bunga.map(b=>`<th>${b.split(' ')[0]}</th>`).join('')}
-    <th>Total</th><th>Rusak T1</th><th>Rusak T2</th><th>Rusak T3</th></tr>`;
+    <th>Total</th><th>Rusak</th></tr>`;
 
-  let grandTot=0;const grandB=bunga.map(()=>0);
+  let grandTot=0,grandR=0;const grandB=bunga.map(()=>0);
   let rekapB='';
   let wB=bunga.map(()=>0),wTot=0,wR=[0,0,0],wStart=0;
   days.forEach(({d,day},di)=>{
@@ -4311,29 +4566,29 @@ function printPanen() {
     const rowTot=bTot.reduce((a,b)=>a+b,0);
     bTot.forEach((v,i)=>{grandB[i]+=v;wB[i]+=v;}); grandTot+=rowTot; wTot+=rowTot;
     const rusakT=[1,2,3].map(t=>parseInt(panenData[t]&&panenData[t][`P-${currentMonth}-${t}-${d}-rusak`]||0));
-    rusakT.forEach((r,i)=>wR[i]+=r);
+    rusakT.forEach((r,i)=>wR[i]+=r);const rusakSum=rusakT.reduce((a,b)=>a+b,0);grandR+=rusakSum;
     const dayStr=['Min','Sen','Sel','Rab','Kam','Jum','Sab'][day];
     if(rowTot||rusakT.some(r=>r)){
       rekapB+=`<tr><td>${d} ${dayStr}</td>
-        ${bTot.map(v=>`<td class="c" style="${v?'color:#C2500A;font-weight:700':''}">${v||''}</td>`).join('')}
-        <td class="c" style="font-weight:700;color:#C2500A">${rowTot||''}</td>
-        ${rusakT.map(r=>`<td class="c" style="${r?'color:#c0392b':''}">${r||''}</td>`).join('')}
+        ${bTot.map(v=>`<td class="c" style="${v?'color:#C2500A;font-weight:700':''}">${fmtN(v)}</td>`).join('')}
+        <td class="c" style="font-weight:700;color:#C2500A">${fmtN(rowTot)}</td>
+        <td class="c" style="${rusakSum?'color:#c0392b':''}">${fmtN(rusakSum)}</td>
       </tr>`;
     }
     if(day===0||di===days.length-1){ // habis Minggu (atau akhir bulan) → baris Jumlah
       if(wTot||wR.some(r=>r)){
         rekapB+=`<tr style="background:#FFF3EB;font-weight:700"><td>Jumlah ${wStart===d?d:wStart+'–'+d}</td>
-          ${wB.map(v=>`<td class="c">${v||''}</td>`).join('')}
-          <td class="c">${wTot||''}</td>
-          ${wR.map(r=>`<td class="c" style="color:#c0392b">${r||''}</td>`).join('')}
+          ${wB.map(v=>`<td class="c">${fmtN(v)}</td>`).join('')}
+          <td class="c">${fmtN(wTot)}</td>
+          <td class="c" style="color:#c0392b">${fmtN(wR.reduce((a,b)=>a+b,0))}</td>
         </tr>`;
       }
       wB=bunga.map(()=>0);wTot=0;wR=[0,0,0];wStart=0;
     }
   });
   rekapB+=`<tr class="total"><td>TOTAL</td>
-    ${grandB.map(v=>`<td class="c">${v||''}</td>`).join('')}
-    <td class="c">${grandTot}</td><td></td><td></td><td></td></tr>`;
+    ${grandB.map(v=>`<td class="c">${fmtN(v)}</td>`).join('')}
+    <td class="c">${fmtN(grandTot)}</td><td class="c">${fmtN(grandR)}</td></tr>`;
 
   // Detail per tempat
   // LOKNAMA sudah didefinisikan secara global
@@ -4352,16 +4607,16 @@ function printPanen() {
         tot+=rowT;
         const dayStr=['Min','Sen','Sel','Rab','Kam','Jum','Sab'][day];
         tB+=`<tr><td>${d} ${dayStr}</td>
-          ${bV.map(v=>`<td class="c" style="${v?'color:#C2500A':''}">${v||''}</td>`).join('')}
-          <td class="c" style="font-weight:700;color:#C2500A">${rowT||''}</td>
-          <td class="c" style="${rk?'color:#c0392b':''}">${rk||''}</td></tr>`;
+          ${bV.map(v=>`<td class="c" style="${v?'color:#C2500A':''}">${fmtN(v)}</td>`).join('')}
+          <td class="c" style="font-weight:700;color:#C2500A">${fmtN(rowT)}</td>
+          <td class="c" style="${rk?'color:#c0392b':''}">${fmtN(rk)}</td></tr>`;
       }
       if(day===0||di===days.length-1){ // habis Minggu (atau akhir bulan) → baris Jumlah
         if(wT||wRk){
           tB+=`<tr style="background:#FFF3EB;font-weight:700"><td>Jumlah ${wStart===d?d:wStart+'–'+d}</td>
-            ${wB.map(v=>`<td class="c">${v||''}</td>`).join('')}
+            ${wB.map(v=>`<td class="c">${fmtN(v)}</td>`).join('')}
             <td class="c">${wT||''}</td>
-            <td class="c" style="color:#c0392b">${wRk||''}</td></tr>`;
+            <td class="c" style="color:#c0392b">${fmtN(wRk)}</td></tr>`;
         }
         wB=bunga.map(()=>0);wT=0;wRk=0;wStart=0;
       }
@@ -4372,7 +4627,7 @@ function printPanen() {
   });
 
   const html = PX.open(`Panen ${mn} ${y}`)
-    + PX.header(`Laporan Panen — ${mn} ${y}`, `Total seluruh tempat: ${grandTot} tangkai`)
+    + PX.header(`Laporan Panen — ${mn} ${y}`, `Total seluruh tempat: ${fmtN(grandTot)} tangkai`)
     + `<div class="section">
         <h2>📊 Rekap Gabungan 3 Tempat</h2>
         <table><thead>${rekapH}</thead><tbody>${rekapB}</tbody></table>
@@ -4978,11 +5233,11 @@ function jtBuildSingleBlokTable(lok, blk, hasK, color) {
         {label:'Hapus subtotal ini', icon:'ti-trash', danger:true, confirmMsg:'Hapus baris subtotal ini?', fn:()=>jtHapusSubtotal(${lok},'${blk}',${item.subIdx})}
       ]`;
       bodyRows += `<tr>
-        <td style="${ss}">${totB||'-'}</td>
+        <td style="${ss}">${fmtN(totB)||'-'}</td>
         <td style="${ss};text-align:left;font-size:10px;letter-spacing:.5px">SUBTOTAL</td>
-        <td style="${ss}">${totJ||'-'}</td>
-        ${hasK ? `<td style="${ss}">${totK||'-'}</td>` : ''}
-        <td style="${ss}">${totP||'-'}</td>
+        <td style="${ss}">${fmtN(totJ)||'-'}</td>
+        ${hasK ? `<td style="${ss}">${fmtN(totK)||'-'}</td>` : ''}
+        <td style="${ss}">${fmtN(totP)||'-'}</td>
         <td style="${ss}">${jtKebabBtn('Subtotal Blok '+blk, subActions, 'background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.5);color:#fff')}</td>
       </tr>`;
     } else {
@@ -5012,11 +5267,11 @@ function jtBuildSingleBlokTable(lok, blk, hasK, color) {
   const {totJ,totK,totP,totB} = jtCompute(data);
   const ts = `background:#FFF3EB;font-weight:700;color:#C2500A;font-size:11px;padding:5px 4px;text-align:center;border-top:2px solid #C2500A`;
   bodyRows += `<tr>
-    <td style="${ts}">${totB||'-'}</td>
+    <td style="${ts}">${fmtN(totB)||'-'}</td>
     <td style="${ts};text-align:left;letter-spacing:.5px">TOTAL</td>
-    <td style="${ts}">${totJ||'-'}</td>
-    ${hasK ? `<td style="${ts}">${totK||'-'}</td>` : ''}
-    <td style="${ts}">${totP||'-'}</td>
+    <td style="${ts}">${fmtN(totJ)||'-'}</td>
+    ${hasK ? `<td style="${ts}">${fmtN(totK)||'-'}</td>` : ''}
+    <td style="${ts}">${fmtN(totP)||'-'}</td>
     <td style="${ts}"></td>
   </tr>`;
 
@@ -5115,11 +5370,11 @@ function jtBuildAllBloksTable(lok, conf, hasK) {
         const secRows = data.slice(item.from, item.to);
         const {totJ,totK,totP,totB} = jtCompute(secRows);
         const ss = `background:#f97316;color:#fff;font-weight:700;font-size:11px;padding:4px 4px;text-align:center;border:none`;
-        row += `<td style="${ss}">${totB||'-'}</td>`;
+        row += `<td style="${ss}">${fmtN(totB)||'-'}</td>`;
         row += `<td style="${ss};text-align:left;font-size:10px;letter-spacing:.5px">SUBTOTAL</td>`;
-        row += `<td style="${ss}">${totJ||'-'}</td>`;
-        if(hasK) row += `<td style="${ss}">${totK||'-'}</td>`;
-        row += `<td style="${ss}">${totP||'-'}</td>`;
+        row += `<td style="${ss}">${fmtN(totJ)||'-'}</td>`;
+        if(hasK) row += `<td style="${ss}">${fmtN(totK)||'-'}</td>`;
+        row += `<td style="${ss}">${fmtN(totP)||'-'}</td>`;
         // aksi baris subtotal: tambah baris di bawah / hapus subtotal ini
         const subActions = `[
           {label:'Tambah baris di bawah subtotal ini', icon:'ti-row-insert-bottom', fn:()=>jtSisipBaris(${lok},'${blk}',${item.to})},
@@ -5157,11 +5412,11 @@ function jtBuildAllBloksTable(lok, conf, hasK) {
   bloks.forEach((blk, bi) => {
     const {totJ,totK,totP,totB} = jtCompute(jtData[lok][blk]||[]);
     const ts = `background:#FFF3EB;font-weight:700;color:#C2500A;font-size:11px;padding:5px 4px;text-align:center;border-top:2px solid #C2500A`;
-    totalRow += `<td style="${ts}">${totB||'-'}</td>`;
+    totalRow += `<td style="${ts}">${fmtN(totB)||'-'}</td>`;
     totalRow += `<td style="${ts};text-align:left;letter-spacing:.5px">TOTAL</td>`;
-    totalRow += `<td style="${ts}">${totJ||'-'}</td>`;
-    if(hasK) totalRow += `<td style="${ts}">${totK||'-'}</td>`;
-    totalRow += `<td style="${ts}">${totP||'-'}</td>`;
+    totalRow += `<td style="${ts}">${fmtN(totJ)||'-'}</td>`;
+    if(hasK) totalRow += `<td style="${ts}">${fmtN(totK)||'-'}</td>`;
+    totalRow += `<td style="${ts}">${fmtN(totP)||'-'}</td>`;
     totalRow += `<td style="${ts};border-right:3px solid #e0d0c0"></td>`;
   });
   totalRow += '</tr>';
@@ -5259,11 +5514,11 @@ function jtBuildBlokTable(lok, conf, hasK, blk) {
       const {totJ,totK,totP,totB} = jtCompute(secRows);
       const ss = `background:#f97316;color:#fff;font-weight:700;font-size:12px;padding:8px 6px;text-align:center;border:none`;
       bodyRows += `<tr>
-        <td style="${ss}">${totB||'-'}</td>
+        <td style="${ss}">${fmtN(totB)||'-'}</td>
         <td style="${ss};text-align:left;font-size:11px;letter-spacing:.5px">SUBTOTAL</td>
-        <td style="${ss}">${totJ||'-'}</td>
-        ${hasK ? `<td style="${ss}">${totK||'-'}</td>` : ''}
-        <td style="${ss}">${totP||'-'}</td>
+        <td style="${ss}">${fmtN(totJ)||'-'}</td>
+        ${hasK ? `<td style="${ss}">${fmtN(totK)||'-'}</td>` : ''}
+        <td style="${ss}">${fmtN(totP)||'-'}</td>
         <td style="${ss}"></td>
       </tr>`;
     } else {
@@ -5291,11 +5546,11 @@ function jtBuildBlokTable(lok, conf, hasK, blk) {
   const {totJ,totK,totP,totB} = jtCompute(data);
   const ts = `background:#FFF3EB;font-weight:700;color:#C2500A;font-size:12px;padding:9px 6px;text-align:center;border-top:2px solid #C2500A`;
   bodyRows += `<tr>
-    <td style="${ts}">${totB||'-'}</td>
+    <td style="${ts}">${fmtN(totB)||'-'}</td>
     <td style="${ts};text-align:left;letter-spacing:.5px">TOTAL</td>
-    <td style="${ts}">${totJ||'-'}</td>
-    ${hasK ? `<td style="${ts}">${totK||'-'}</td>` : ''}
-    <td style="${ts}">${totP||'-'}</td>
+    <td style="${ts}">${fmtN(totJ)||'-'}</td>
+    ${hasK ? `<td style="${ts}">${fmtN(totK)||'-'}</td>` : ''}
+    <td style="${ts}">${fmtN(totP)||'-'}</td>
     <td style="${ts}"></td>
   </tr>`;
 
@@ -5443,8 +5698,8 @@ function jtBuildRekap(lok, conf, hasK) {
   const rekapRows = warnaAda.map(([w,v]) => `
     <tr>
       <td style="font-size:10px;padding:4px 6px;font-weight:600">${w}</td>
-      <td style="text-align:right;font-weight:700;color:#1a6b3c;font-size:10px;padding:4px 6px">${v.jTanam||'-'}</td>
-      ${hasK ? `<td style="text-align:right;color:#7C3AED;font-size:10px;padding:4px 6px">${v.kacang||'-'}</td>` : ''}
+      <td style="text-align:right;font-weight:700;color:#1a6b3c;font-size:10px;padding:4px 6px">${fmtN(v.jTanam)||'-'}</td>
+      ${hasK ? `<td style="text-align:right;color:#7C3AED;font-size:10px;padding:4px 6px">${fmtN(v.kacang)||'-'}</td>` : ''}
     </tr>`).join('');
 
   return `<div id="jt-rekap-${lok}" style="margin-top:12px">
@@ -5800,10 +6055,10 @@ function jtKalBuildTable() {
       const isLast = si === sections.length - 1;
       const subRow = row;
       body += `<tr>
-        <td style="${ss}"></td><td style="${ss}"></td><td style="${ss}">${a.j||'-'}</td><td style="${ss}"></td><td style="${ss}">${a.p||'-'}</td>
-        <td style="${ss}"></td><td style="${ss}"></td><td style="${ss}">${b.j||'-'}</td><td style="${ss}">${b.p||'-'}</td>
-        <td style="${ss}"></td><td style="${ss}"></td><td style="${ss}">${c.j||'-'}</td><td style="${ss}">${c.p||'-'}</td>
-        <td style="${ss}">${g.j||'-'}</td><td style="${ss}">${g.p||'-'}</td>
+        <td style="${ss}"></td><td style="${ss}"></td><td style="${ss}">${fmtN(a.j)||'-'}</td><td style="${ss}"></td><td style="${ss}">${fmtN(a.p)||'-'}</td>
+        <td style="${ss}"></td><td style="${ss}"></td><td style="${ss}">${fmtN(b.j)||'-'}</td><td style="${ss}">${fmtN(b.p)||'-'}</td>
+        <td style="${ss}"></td><td style="${ss}"></td><td style="${ss}">${fmtN(c.j)||'-'}</td><td style="${ss}">${fmtN(c.p)||'-'}</td>
+        <td style="${ss}">${fmtN(g.j)||'-'}</td><td style="${ss}">${fmtN(g.p)||'-'}</td>
         <td style="${ss}">${jtKebabBtn('Subtotal baris '+subRow, `[
           {label:'Tambah baris di bawah subtotal ini', icon:'ti-row-insert-bottom', fn:()=>jtKalSisipBaris(${subRow},'below')},
           {label:'Hapus subtotal ini', icon:'ti-trash', danger:true, confirmMsg:'Hapus subtotal ini?', fn:()=>jtKalHapusSubtotalAt(${subRow})}
@@ -5818,7 +6073,7 @@ function jtKalBuildTable() {
         const gsN = `background:#FFF3EB;color:#C2500A;font-weight:800;font-size:11px;padding:4px 3px;text-align:center;border:1px solid #C2500A`;
         body += `<tr>
           <td style="${gs}" colspan="14"></td>
-          <td style="${gsN}">${gt.j||'-'}</td><td style="${gsN}">${gt.p||'-'}</td>
+          <td style="${gsN}">${fmtN(gt.j)||'-'}</td><td style="${gsN}">${fmtN(gt.p)||'-'}</td>
         </tr>`;
       }
     }
@@ -5930,8 +6185,8 @@ function jtKalBuildRekap() {
   const rekapRows = warnaAda.map(([w,v]) => `
     <tr>
       <td style="font-size:10px;padding:4px 6px;font-weight:600">${w}</td>
-      <td style="text-align:right;font-weight:700;color:#1a6b3c;font-size:10px;padding:4px 6px">${v.jTanam||'-'}</td>
-      <td style="text-align:right;color:#7C3AED;font-size:10px;padding:4px 6px">${v.kacang||'-'}</td>
+      <td style="text-align:right;font-weight:700;color:#1a6b3c;font-size:10px;padding:4px 6px">${fmtN(v.jTanam)||'-'}</td>
+      <td style="text-align:right;color:#7C3AED;font-size:10px;padding:4px 6px">${fmtN(v.kacang)||'-'}</td>
     </tr>`).join('');
 
   return `<div id="kal-rekap" style="margin-top:12px">
@@ -6044,17 +6299,17 @@ function renderJTRekapGabungan() {
     gt1P+=v1.pBedeng; gt2P+=v2.pBedeng; gt3P+=v3.pBedeng; gtTotalP+=totalP;
     rowsJ += `<tr>
       <td style="font-size:10px;padding:4px 6px;font-weight:600">${w}</td>
-      <td style="text-align:right;font-size:10px;padding:4px 6px;color:#1a6b3c;font-weight:600">${v1.jTanam||'-'}</td>
-      <td style="text-align:right;font-size:10px;padding:4px 6px;color:#1D4ED8;font-weight:600">${v2.jTanam||'-'}</td>
-      <td style="text-align:right;font-size:10px;padding:4px 6px;color:#7C3AED;font-weight:600">${v3.jTanam||'-'}</td>
-      <td style="text-align:right;font-size:10px;padding:4px 6px;font-weight:800;color:var(--or)">${totalJ||'-'}</td>
+      <td style="text-align:right;font-size:10px;padding:4px 6px;color:#1a6b3c;font-weight:600">${fmtN(v1.jTanam)||'-'}</td>
+      <td style="text-align:right;font-size:10px;padding:4px 6px;color:#1D4ED8;font-weight:600">${fmtN(v2.jTanam)||'-'}</td>
+      <td style="text-align:right;font-size:10px;padding:4px 6px;color:#7C3AED;font-weight:600">${fmtN(v3.jTanam)||'-'}</td>
+      <td style="text-align:right;font-size:10px;padding:4px 6px;font-weight:800;color:var(--or)">${fmtN(totalJ)||'-'}</td>
     </tr>`;
     rowsP += `<tr>
       <td style="font-size:10px;padding:4px 6px;font-weight:600">${w}</td>
-      <td style="text-align:right;font-size:10px;padding:4px 6px;color:#1a6b3c;font-weight:600">${v1.pBedeng||'-'}</td>
-      <td style="text-align:right;font-size:10px;padding:4px 6px;color:#1D4ED8;font-weight:600">${v2.pBedeng||'-'}</td>
-      <td style="text-align:right;font-size:10px;padding:4px 6px;color:#7C3AED;font-weight:600">${v3.pBedeng||'-'}</td>
-      <td style="text-align:right;font-size:10px;padding:4px 6px;font-weight:800;color:var(--or)">${totalP||'-'}</td>
+      <td style="text-align:right;font-size:10px;padding:4px 6px;color:#1a6b3c;font-weight:600">${fmtN(v1.pBedeng)||'-'}</td>
+      <td style="text-align:right;font-size:10px;padding:4px 6px;color:#1D4ED8;font-weight:600">${fmtN(v2.pBedeng)||'-'}</td>
+      <td style="text-align:right;font-size:10px;padding:4px 6px;color:#7C3AED;font-weight:600">${fmtN(v3.pBedeng)||'-'}</td>
+      <td style="text-align:right;font-size:10px;padding:4px 6px;font-weight:800;color:var(--or)">${fmtN(totalP)||'-'}</td>
     </tr>`;
   });
 
@@ -6105,10 +6360,10 @@ function renderJTRekapGabungan() {
         <tfoot>
           <tr style="background:var(--orp)">
             <td style="font-weight:700;color:var(--or);padding:5px 6px;font-size:10px">TOTAL</td>
-            <td style="text-align:right;font-weight:700;color:#1a6b3c;padding:5px 6px;font-size:10px">${gt1J||'-'}</td>
-            <td style="text-align:right;font-weight:700;color:#1D4ED8;padding:5px 6px;font-size:10px">${gt2J||'-'}</td>
-            <td style="text-align:right;font-weight:700;color:#7C3AED;padding:5px 6px;font-size:10px">${gt3J||'-'}</td>
-            <td style="text-align:right;font-weight:800;color:var(--or);padding:5px 6px;font-size:11px">${gtTotalJ||'-'}</td>
+            <td style="text-align:right;font-weight:700;color:#1a6b3c;padding:5px 6px;font-size:10px">${fmtN(gt1J)||'-'}</td>
+            <td style="text-align:right;font-weight:700;color:#1D4ED8;padding:5px 6px;font-size:10px">${fmtN(gt2J)||'-'}</td>
+            <td style="text-align:right;font-weight:700;color:#7C3AED;padding:5px 6px;font-size:10px">${fmtN(gt3J)||'-'}</td>
+            <td style="text-align:right;font-weight:800;color:var(--or);padding:5px 6px;font-size:11px">${fmtN(gtTotalJ)||'-'}</td>
           </tr>
         </tfoot>
       </table>
@@ -6127,10 +6382,10 @@ function renderJTRekapGabungan() {
         <tfoot>
           <tr style="background:var(--orp)">
             <td style="font-weight:700;color:var(--or);padding:5px 6px;font-size:10px">TOTAL</td>
-            <td style="text-align:right;font-weight:700;color:#1a6b3c;padding:5px 6px;font-size:10px">${gt1P||'-'}</td>
-            <td style="text-align:right;font-weight:700;color:#1D4ED8;padding:5px 6px;font-size:10px">${gt2P||'-'}</td>
-            <td style="text-align:right;font-weight:700;color:#7C3AED;padding:5px 6px;font-size:10px">${gt3P||'-'}</td>
-            <td style="text-align:right;font-weight:800;color:var(--or);padding:5px 6px;font-size:11px">${gtTotalP||'-'}</td>
+            <td style="text-align:right;font-weight:700;color:#1a6b3c;padding:5px 6px;font-size:10px">${fmtN(gt1P)||'-'}</td>
+            <td style="text-align:right;font-weight:700;color:#1D4ED8;padding:5px 6px;font-size:10px">${fmtN(gt2P)||'-'}</td>
+            <td style="text-align:right;font-weight:700;color:#7C3AED;padding:5px 6px;font-size:10px">${fmtN(gt3P)||'-'}</td>
+            <td style="text-align:right;font-weight:800;color:var(--or);padding:5px 6px;font-size:11px">${fmtN(gtTotalP)||'-'}</td>
           </tr>
         </tfoot>
       </table>
@@ -6223,7 +6478,7 @@ function jtPrint(lok) {
   const rw={};
   allRows.forEach(r=>{const w=r.warna||'-';if(w==='-')return;if(!rw[w])rw[w]={jTanam:0,kacang:0};rw[w].jTanam+=parseFloat(r.jTanam||0);rw[w].kacang+=parseFloat(r.kacang||0);});
   let totalBedengPrint=0; allRows.forEach(r=>totalBedengPrint+=parseFloat(r.bdg||0));
-  const rekapPrintRows=Object.entries(rw).filter(([w,v])=>v.jTanam>0||v.kacang>0).map(([w,v])=>`<tr><td>${w}</td><td style="text-align:right">${v.jTanam||'-'}</td>${hasK?`<td style="text-align:right">${v.kacang||'-'}</td>`:''}</tr>`).join('');
+  const rekapPrintRows=Object.entries(rw).filter(([w,v])=>v.jTanam>0||v.kacang>0).map(([w,v])=>`<tr><td>${w}</td><td style="text-align:right">${fmtN(v.jTanam)||'-'}</td>${hasK?`<td style="text-align:right">${fmtN(v.kacang)||'-'}</td>`:''}</tr>`).join('');
   let grandJP=0; Object.values(rw).forEach(v=>grandJP+=v.jTanam);
 
   const html = PX.open(`Jumlah Tanaman ${conf.nama}`)
