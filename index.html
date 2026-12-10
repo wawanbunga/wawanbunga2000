@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Wawan Bunga</title>
+<title>Wawan Flower</title>
 <!-- Firebase SDK -->
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
@@ -301,7 +301,7 @@ tr:nth-child(even) .puv-cell-sub{background:#fdf8f5}
 <!-- Firebase Loading Screen -->
 <div id="FB-LOAD">
   <div class="fl-logo"><i class="ti ti-plant-2"></i></div>
-  <div class="fl-title">Wawan Bunga</div>
+  <div class="fl-title">Wawan Flower</div>
   <div class="fl-sub" id="fl-sub">Menghubungkan ke server...</div>
   <div class="fl-spinner" id="fl-spin"></div>
   <div class="fl-err" id="fl-err" style="display:none"></div>
@@ -310,13 +310,13 @@ tr:nth-child(even) .puv-cell-sub{background:#fdf8f5}
 <!-- Sync progress bar -->
 <div class="sync-bar" id="SYNC-BAR"></div>
 
-<h2 style="position:absolute;left:-9999px">Wawan Bunga — Manajemen Kebun</h2>
+<h2 style="position:absolute;left:-9999px">Wawan Flower — Manajemen Kebun</h2>
 
 <div id="LS">
   <div class="lc">
     <div class="ll">
       <div class="ll-logo"><i class="ti ti-plant-2" aria-hidden="true"></i></div>
-      <h1>Wawan Bunga 🌸</h1>
+      <h1>Wawan Flower <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" style="vertical-align:-.12em;display:inline-block"><g fill="#F472B6" stroke="#fff" stroke-width=".8"><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(0 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(72 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(144 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(216 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(288 12 12)"/></g><circle cx="12" cy="12" r="3.3" fill="#FBBF24" stroke="#fff" stroke-width=".8"/></svg></h1>
       <p>buku pencatatan kebun bunga</p>
     </div>
     <div class="warn-banner"><i class="ti ti-wifi" aria-hidden="true"></i><span>Pastikan perangkat terhubung ke jaringan internet sebelum login.</span></div>
@@ -348,7 +348,7 @@ tr:nth-child(even) .puv-cell-sub{background:#fdf8f5}
       <button class="tb-back" id="btn-back" onclick="goBack()" style="display:none" aria-label="Kembali"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
       <div class="tb-logo" id="tb-logo" aria-hidden="true"><i class="ti ti-plant-2"></i></div>
       <div>
-        <div class="tb-title" id="tb-title">Wawan Bunga</div>
+        <div class="tb-title" id="tb-title">Wawan Flower</div>
         <div class="tb-sub" id="tb-sub">Selamat datang</div>
       </div>
     </div>
@@ -550,7 +550,7 @@ function fbLoadAll() {
           app.style.flex = '1';
           app.style.minHeight = '100%';
           navStack = [];
-          pushNav({ title: 'Wawan Bunga', sub: 'Selamat datang, ' + CU.name, renderFn: renderHome, showBack: false });
+          pushNav({ title: 'Wawan Flower', sub: 'Selamat datang, ' + CU.name, renderFn: renderHome, showBack: false });
         }
       } catch(e) { sessionStorage.removeItem('wb_session'); }
     }
@@ -1367,7 +1367,7 @@ function doLogin() {
   app.style.flex = '1';
   app.style.minHeight = '100%';
   navStack = [];
-  pushNav({ title: 'Wawan Bunga', sub: 'Selamat datang, ' + CU.name, renderFn: renderHome, showBack: false });
+  pushNav({ title: 'Wawan Flower', sub: 'Selamat datang, ' + CU.name, renderFn: renderHome, showBack: false });
 }
 
 // Build month selector options dynamically (2 years back to 1 year forward)
@@ -1488,7 +1488,7 @@ function cntCellsP(cI,cS,cA,cB){
 function renderHome() {
   document.getElementById('MC').innerHTML = `
     <div class="home-header">
-      <h2>Wawan Bunga 🌸</h2>
+      <h2>Wawan Flower <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" style="vertical-align:-.12em;display:inline-block"><g fill="#F472B6" stroke="#fff" stroke-width=".8"><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(0 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(72 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(144 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(216 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(288 12 12)"/></g><circle cx="12" cy="12" r="3.3" fill="#FBBF24" stroke="#fff" stroke-width=".8"/></svg></h2>
       <p>${todayFull()} . 📖 </p>
     </div>
     <div class="sec">Menu Utama</div>
@@ -1527,11 +1527,15 @@ function renderHome() {
         <div class="mc-label">Penjualan</div><div class="mc-sub">Laporan penjualan</div>
       </div>`:''}
       ${canSeeLokasiMenus()?`
-      <div class="menu-card gold" onclick="navLainlain()">
-        <div class="mc-icon-wrap" style="background:#fefce8"><i class="ti ti-dots" style="font-size:22px;color:#b8820f" aria-hidden="true"></i></div>
-        <div class="mc-label">Lain-lain</div><div class="mc-sub">Jumlah tanaman & lainnya</div>
+      <div class="menu-card green" onclick="navJumlahTanamanMenu()">
+        <div class="mc-icon-wrap" style="background:#edf7f1"><i class="ti ti-trees" style="font-size:22px;color:#1a6b3c" aria-hidden="true"></i></div>
+        <div class="mc-label">Jumlah Tanaman</div><div class="mc-sub">Data per lokasi & rekap</div>
+      </div>
+      <div class="menu-card blue" onclick="navPlastikUVMenu()">
+        <div class="mc-icon-wrap" style="background:#eff6ff"><i class="ti ti-layout-rows" style="font-size:22px;color:#1D4ED8" aria-hidden="true"></i></div>
+        <div class="mc-label">Plastik UV</div><div class="mc-sub">Tabel bedeng & tanggal</div>
       </div>`:''}
-      <div class="menu-card green" onclick="navSawahGondang()" style="grid-column:1/-1">
+      <div class="menu-card green" onclick="navSawahGondang()">
         <div class="mc-icon-wrap" style="background:#edf7f1"><i class="ti ti-map-pin" style="font-size:22px;color:#1a6b3c" aria-hidden="true"></i></div>
         <div class="mc-label">Sawah Gondang</div><div class="mc-sub">Absen, Panen, Kas, Obat, Drip, Matun, Plastik & Jumlah Tanaman</div>
       </div>
@@ -1605,7 +1609,7 @@ function renderSawahGondangMenu() {
         <div class="mc-icon-wrap" style="background:#edf7f1"><i class="ti ti-trees" style="font-size:22px;color:#1a6b3c" aria-hidden="true"></i></div>
         <div class="mc-label">Jumlah Tanaman</div><div class="mc-sub">Blok A, B, C, D1, D2, D3</div>
       </div>
-      <div class="menu-card gold" onclick="navPUVSG()" style="grid-column:1/-1">
+      <div class="menu-card gold" onclick="navPUVSG()">
         <div class="mc-icon-wrap" style="background:#fefce8"><i class="ti ti-layout-rows" style="font-size:22px;color:#b8820f" aria-hidden="true"></i></div>
         <div class="mc-label">Plastik UV</div><div class="mc-sub">Tabel bedeng & tanggal</div>
       </div>
@@ -2338,7 +2342,7 @@ function renderGaji(){
   krData.forEach(({kr,weeks,totalGaji})=>{
     grandTotal+=totalGaji;
     html+=`<tr>
-      <td class="td-sticky" style="font-weight:700;min-width:110px;white-space:nowrap">${kr.nama} <span class="badge ${kr.tipe==='bulanan'?'b-bl':'b-or'}" style="font-size:9px;margin-left:4px">${kr.tipe==='bulanan'?'Bln':'Mgg'}</span></td>
+      <td class="td-sticky" style="font-weight:700;min-width:130px;max-width:150px;padding-right:8px"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${kr.nama}</span><span class="badge ${kr.tipe==='bulanan'?'b-bl':'b-or'}" style="font-size:9px;flex-shrink:0;width:32px;box-sizing:border-box;padding-left:0;padding-right:0;text-align:center;justify-content:center">${kr.tipe==='bulanan'?'Bln':'Mgg'}</span></div></td>
       <td style="font-weight:700;color:var(--or);text-align:center">${fmtRp(totalGaji)}</td>
       ${weeks.map(w=>`<td style="text-align:center">${w.gP?fmtRp(w.gP):'-'}</td><td style="text-align:center;color:${w.gL?'#1D4ED8':'var(--tl)'}">${w.gL?fmtRp(w.gL):'-'}</td>`).join('')}
     </tr>`;
@@ -2423,7 +2427,7 @@ function slipHTML(d,k,ym){
   const now=new Date(), tgl=`${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()}`;
   return `<div class="slip">
     <div class="hd">
-      <div><div class="br">🌸 Wawan Bunga</div><div class="sb">SLIP GAJI KARYAWAN — ${SLIP_CFG[k].label.toUpperCase()}</div></div>
+      <div><div class="br"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" style="vertical-align:-.12em;display:inline-block"><g fill="#F472B6" stroke="#fff" stroke-width=".8"><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(0 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(72 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(144 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(216 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(288 12 12)"/></g><circle cx="12" cy="12" r="3.3" fill="#FBBF24" stroke="#fff" stroke-width=".8"/></svg> Wawan Flower</div><div class="sb">SLIP GAJI KARYAWAN — ${SLIP_CFG[k].label.toUpperCase()}</div></div>
       <div class="hr">Periode: <b>${monthN[m]} ${y}</b><br>Dicetak: ${tgl}</div>
     </div>
     <div class="id">
@@ -2512,7 +2516,7 @@ function slipMingguHTML(d,k,ym,wi){
   const now=new Date(), tgl=`${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()}`;
   return `<div class="slip">
     <div class="hd">
-      <div><div class="br">🌸 Wawan Bunga</div><div class="sb">SLIP GAJI MINGGUAN — ${SLIP_CFG[k].label.toUpperCase()}</div></div>
+      <div><div class="br"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" style="vertical-align:-.12em;display:inline-block"><g fill="#F472B6" stroke="#fff" stroke-width=".8"><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(0 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(72 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(144 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(216 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(288 12 12)"/></g><circle cx="12" cy="12" r="3.3" fill="#FBBF24" stroke="#fff" stroke-width=".8"/></svg> Wawan Flower</div><div class="sb">SLIP GAJI MINGGUAN — ${SLIP_CFG[k].label.toUpperCase()}</div></div>
       <div class="hr">Minggu ke-${wi+1}: <b>${wkLblFull(w)}</b><br>Dicetak: ${tgl}</div>
     </div>
     <div class="id">
@@ -2558,7 +2562,7 @@ function slipNotaHTML(d,k,ym,mode,wi){
     pokok=d.totP; lembur=d.totLR; st={hadir:d.hadir,I:d.I,S:d.S,A:d.A,B:d.B};
   }
   return `<div class="nota">
-    <div class="c b big">WAWAN BUNGA</div>
+    <div class="c b big">WAWAN FLOWER</div>
     <div class="c b">SLIP GAJI ${mode==='minggu'?'MINGGUAN':'BULANAN'}</div>
     <div class="c">${SLIP_CFG[k].label}</div>
     <div class="dash"></div>
@@ -3050,7 +3054,7 @@ function renderGajiSG(){
   krData.forEach(({kr,weeks,totalGaji})=>{
     grandTotal+=totalGaji;
     html+=`<tr>
-      <td class="td-sticky" style="font-weight:700;min-width:110px;white-space:nowrap">${kr.nama} <span class="badge ${kr.tipe==='bulanan'?'b-bl':'b-or'}" style="font-size:9px;margin-left:4px">${kr.tipe==='bulanan'?'Bln':'Mgg'}</span></td>
+      <td class="td-sticky" style="font-weight:700;min-width:130px;max-width:150px;padding-right:8px"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${kr.nama}</span><span class="badge ${kr.tipe==='bulanan'?'b-bl':'b-or'}" style="font-size:9px;flex-shrink:0;width:32px;box-sizing:border-box;padding-left:0;padding-right:0;text-align:center;justify-content:center">${kr.tipe==='bulanan'?'Bln':'Mgg'}</span></div></td>
       <td style="font-weight:700;color:var(--or);text-align:center">${fmtRp(totalGaji)}</td>
       ${weeks.map(w=>`<td style="text-align:center">${w.gP?fmtRp(w.gP):'-'}</td><td style="text-align:center;color:${w.gL?'#1D4ED8':'var(--tl)'}">${w.gL?fmtRp(w.gL):'-'}</td>`).join('')}
     </tr>`;
@@ -3249,7 +3253,38 @@ function renderPanenRekap(){
 }
 
 // ── KAS ───────────────────────────────────────────────────
+// Menu titik tiga di tabel Kas
+function tutupKasMenu(){ const m=document.getElementById('kas-menu'); if(m) m.remove(); }
+function kasMenu(e,tp,ai){
+  barisMenu(e, ()=>openKasMO(tp,ai), ()=>{ kasData[tp].splice(ai,1); renderKas(tp); });
+}
+function jualMenu(e,ai){
+  barisMenu(e, ()=>openPenjualanMO(ai), ()=>{ penjualanData.splice(ai,1); savePenjualan(); renderPenjualan(); });
+}
+function barisMenu(e,edit,hapus){
+  e.stopPropagation();
+  tutupKasMenu();
+  const r=e.currentTarget.getBoundingClientRect();
+  const m=document.createElement('div');
+  m.id='kas-menu';
+  m.style.cssText=`position:fixed;z-index:50;right:${Math.max(8,document.documentElement.clientWidth-r.right)}px;top:${Math.min(r.bottom,window.innerHeight-40)}px;background:#fff;border:1.5px solid var(--b);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.18);overflow:hidden;display:flex`;
+  const tombol=(teks,label,aksi)=>{
+    const b=document.createElement('button');
+    b.textContent=teks;
+    b.title=label; b.setAttribute('aria-label',label);
+    b.style.cssText=`padding:7px 10px;border:none;background:none;font-size:14px;line-height:1;cursor:pointer`;
+    b.onclick=()=>{ tutupKasMenu(); aksi(); };
+    m.appendChild(b);
+  };
+  tombol('✏️','Edit',edit);
+  tombol('🗑️','Hapus',hapus);
+  document.body.appendChild(m);
+}
+document.addEventListener('click',tutupKasMenu);
+window.addEventListener('scroll',tutupKasMenu,true);
+
 function renderKas(tp){
+  tutupKasMenu();
   CURRENT_LOC = (typeof tp==='string' && tp.includes('gondang')) ? 4 : null;
   CURRENT_AKK = (CURRENT_LOC===4);
   clampToAbsenMonth();
@@ -3262,7 +3297,7 @@ function renderKas(tp){
     return rv.length===3?rv[0]==y&&parseInt(rv[1])==m:true;
   });
   let saldo=0;rows.forEach(r=>{saldo+=(r.masuk||0)-(r.keluar||0);});
-  const nm=KAS_LABEL[tp]||tp;
+  const totMasuk=rows.reduce((n,r)=>n+(r.masuk||0),0), totKeluar=rows.reduce((n,r)=>n+(r.keluar||0),0);
   let html=`<div style="display:flex;gap:6px;margin-bottom:8px">
     <button class="btn-save" style="flex:1;padding:9px 14px;font-size:13px;border:none;cursor:pointer" onclick="openKasMO('${tp}',-1)"><i class="ti ti-plus" aria-hidden="true"></i> Tambah</button>
     <button class="btn-print" onclick="printKas('${tp}')"><i class="ti ti-printer"></i> Print</button>
@@ -3270,36 +3305,30 @@ function renderKas(tp){
   <select class="sel-month" style="margin-bottom:10px" onchange="currentMonth=this.value;renderKas('${tp}')">
     ${buildMonthOptsAbsen(currentMonth)}
   </select>
-  <div style="background:var(--orp);border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
-    <div>
-      <div style="font-size:11px;color:var(--tl);font-weight:700;text-transform:uppercase">Saldo ${monthN[m]} ${y}</div>
-      <div style="font-size:20px;font-weight:700;color:var(--or)">${fmtRp(saldo)}</div>
-    </div>
-    <div style="text-align:right;font-size:11px;color:var(--tl)">
-      <div style="color:#1a6b3c;font-weight:700">+${fmtRp(rows.reduce((s,r)=>s+(r.masuk||0),0))}</div>
-      <div style="color:#c0392b;font-weight:700">-${fmtRp(rows.reduce((s,r)=>s+(r.keluar||0),0))}</div>
-    </div>
-  </div>
-  <div class="cd">`;
+  <div style="background:var(--orp);border-radius:10px;padding:8px 10px;margin-bottom:10px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center">
+    ${[['Pemasukan',totMasuk,'#1a6b3c'],['Pengeluaran',totKeluar,'#c0392b'],['Saldo '+monthN[m],saldo,'var(--or)']].map(([l,v,c])=>`<div><div style="font-size:10px;color:var(--tl);font-weight:700">${l}</div><div style="font-size:13px;font-weight:700;color:${c};white-space:nowrap">${fmtRp(v)}</div></div>`).join('')}
+  </div>`;
   if(!rows.length)html+=`<div style="text-align:center;padding:20px;color:var(--tl);font-size:13px">Belum ada transaksi bulan ini</div>`;
-  // cari index asli di allRows untuk edit/hapus
-  rows.forEach(r=>{
-    const ai=allRows.indexOf(r);
-    const masuk=r.masuk||0,keluar=r.keluar||0;
-    const tglTxt=r.tgl?r.tgl.split('-')[2]||r.tgl:'-';
-    html+=`<div class="kas-row">
-      <div class="kas-dot" style="background:${masuk&&!keluar?'#1a6b3c':keluar?'#c0392b':'#888'}"></div>
-      <div style="flex:1"><div style="font-size:13px;font-weight:600">${r.ket||'-'}</div><div style="font-size:11px;color:var(--tl)">Tgl ${tglTxt}</div></div>
-      <div style="text-align:right">
-        ${masuk?`<div style="color:#1a6b3c;font-weight:700;font-size:13px">+${fmtRp(masuk)}</div>`:''}
-        ${keluar?`<div style="color:#c0392b;font-weight:700;font-size:13px">-${fmtRp(keluar)}</div>`:''}
-      </div>
-      <div style="display:flex;gap:4px;margin-left:6px">
-        <button class="bsm bsm-o" onclick="openKasMO('${tp}',${ai})" aria-label="Edit"><i class="ti ti-edit" aria-hidden="true"></i></button>
-        <button class="bsm bsm-r" onclick="kasData['${tp}'].splice(${ai},1);renderKas('${tp}')" aria-label="Hapus"><i class="ti ti-trash" aria-hidden="true"></i></button>
-      </div>
-    </div>`;
-  });
+  // Tabel ringkas urut tanggal, saldo berjalan. Index asli dipakai untuk edit/hapus
+  if(rows.length){
+    const angka=n=>(n<0?'-':'')+'Rp'+Math.abs(n).toLocaleString('id-ID');
+    const td='padding:6px 2px;font-size:10px;', kanan=td+'text-align:right;white-space:nowrap;letter-spacing:-.2px;';
+    let jalan=0;
+    html+=`<div class="tbl-wrap"><table style="min-width:0"><thead><tr>${['Tgl','Keterangan','Masuk','Keluar','Saldo',''].map(h=>`<th style="padding:7px 2px;font-size:10px">${h}</th>`).join('')}</tr></thead><tbody>`;
+    [...rows].sort((p,q)=>String(p.tgl).localeCompare(String(q.tgl))).forEach(r=>{
+      const ai=allRows.indexOf(r);
+      jalan+=(r.masuk||0)-(r.keluar||0);
+      html+=`<tr>
+        <td style="${td}padding-left:6px">${r.tgl.split('-')[2]||r.tgl}</td>
+        <td style="${td}text-align:left">${r.ket||'-'}</td>
+        <td style="${kanan}color:#1a6b3c">${r.masuk?angka(r.masuk):''}</td>
+        <td style="${kanan}color:#c0392b">${r.keluar?angka(r.keluar):''}</td>
+        <td style="${kanan}font-weight:700">${angka(jalan)}</td>
+        <td style="${td}padding:0;width:16px;min-width:0;text-align:right"><button class="bsm" style="width:16px;min-width:0;padding:4px 0;background:none;border:none;color:var(--tm);font-size:15px;font-weight:700" onclick="kasMenu(event,'${tp}',${ai})" aria-label="Menu edit atau hapus">⋮</button></td>
+      </tr>`;
+    });
+    html+=`</tbody></table></div>`;
+  }
   html+=`</div>`;document.getElementById('MC').innerHTML=html;
   applyReadOnlyGuard();
 }
@@ -3598,25 +3627,25 @@ function renderPenjualan(){
   if(!rows.length){
     html+=`<div class="cd" style="text-align:center;padding:20px;color:var(--tl)">Belum ada data penjualan bulan ini</div>`;
   } else {
-    rows.forEach((r,i)=>{
+    const rp=n=>n?'Rp'+n.toLocaleString('id-ID'):'';
+    const td='padding:6px 2px;font-size:10px;min-width:0;', kiri=td+'text-align:left;', kanan=td+'text-align:right;white-space:nowrap;letter-spacing:-.2px;';
+    html+=`<div class="tbl-wrap"><table style="min-width:0"><thead><tr>${['Tgl','Nama','Bunga','Jml','Harga','Total',''].map(h=>`<th style="padding:7px 2px;font-size:10px">${h}</th>`).join('')}</tr></thead><tbody>`;
+    [...rows].sort((a,b)=>a.tgl.localeCompare(b.tgl)).forEach(r=>{
       const ai = penjualanData.indexOf(r);
-      const total = parseFloat(r.jumlah||0)*parseFloat(r.harga||0);
-      html+=`<div class="cd" style="padding:8px 10px">
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-          <span style="font-size:11px;font-weight:700;color:var(--or);white-space:nowrap">Tanggal: ${fmtTgl(r.tgl)}</span>
-          ${r.nama?`<span style="font-size:11px;color:var(--tm)">Nama: ${r.nama}</span>`:''}
-          ${r.bunga?`<span style="font-size:11px;color:#7C3AED">Bunga: ${r.bunga}</span>`:''}
-          ${r.jumlah?`<span style="font-size:11px;color:var(--tl)">Jumlah: ${r.jumlah} tangkai</span>`:''}
-          ${r.harga?`<span style="font-size:11px;color:var(--tl)">Harga: ${fmtRp(r.harga)}</span>`:''}
-          ${total?`<span style="font-size:11px;font-weight:700;color:#1a6b3c">Penjualan: ${fmtRp(total)}</span>`:''}
-          <span style="margin-left:auto;display:flex;gap:4px;flex-shrink:0">
-            <button class="bsm bsm-o" style="padding:4px 8px;font-size:11px" onclick="openPenjualanMO(${ai})" aria-label="Edit"><i class="ti ti-edit" aria-hidden="true"></i></button>
-            <button class="bsm bsm-r" style="padding:4px 8px;font-size:11px" onclick="penjualanData.splice(${ai},1);savePenjualan();renderPenjualan()" aria-label="Hapus"><i class="ti ti-trash" aria-hidden="true"></i></button>
-          </span>
-        </div>
-      </div>`;
+      const harga = parseFloat(r.harga||0);
+      html+=`<tr>
+        <td style="${td}padding-left:5px">${r.tgl.split('-')[2]}</td>
+        <td style="${kiri}">${r.nama||'-'}</td>
+        <td style="${kiri}color:#7C3AED">${r.bunga||''}</td>
+        <td style="${kanan}">${r.jumlah||''}</td>
+        <td style="${kanan}">${rp(harga)}</td>
+        <td style="${kanan}font-weight:700;color:#1a6b3c">${rp(parseFloat(r.jumlah||0)*harga)}</td>
+        <td style="${td}padding:0;width:16px;text-align:right"><button class="bsm" style="width:16px;min-width:0;padding:4px 0;background:none;border:none;color:var(--tm);font-size:15px;font-weight:700" onclick="jualMenu(event,${ai})" aria-label="Menu edit atau hapus">⋮</button></td>
+      </tr>`;
     });
+    html+=`</tbody></table></div>`;
   }
+  tutupKasMenu();
   document.getElementById('MC').innerHTML = html;
 }
 
@@ -3682,6 +3711,21 @@ function renderMatunMenu() {
     </div>`;
 }
 
+// 2 pekerja tetap tanpa persen (Tegalroto, Ngadikerso, Sawah Gondang), data pakai kunci T0 & T1
+// Kalibanger sudah punya 2 nama tanpa persen di P1 & P2
+function pekerjaTetap(t){
+  bedengSetup[t].pekerja = bedengSetup[t].pekerja || [];
+  if(MATUN_CONF[t].hybridCount) return [];
+  const a = bedengSetup[t].tetap || [];
+  bedengSetup[t].tetap = [0,1].map(i=>a[i]||{nama:''});
+  return bedengSetup[t].tetap;
+}
+function kolomMatun(t){
+  const hc = MATUN_CONF[t].hybridCount;
+  return pekerjaTetap(t).map((p,i)=>({id:'T'+i, nama:p.nama||`Tetap ${i+1}`, persen:false, luas:0}))
+    .concat(bedengSetup[t].pekerja.map((p,i)=>({id:String(i), nama:p.nama||`P${i+1}`, persen:i>=hc, luas:p.luas||0})));
+}
+
 // ── BEDENG SETUP ──────────────────────────────────────────
 function renderBedengSetup(locs) {
   locs = locs || [1,2,3];
@@ -3696,9 +3740,16 @@ function renderBedengSetup(locs) {
         <input class="fi2" type="number" id="bkap-${t}" value="${s.kapasitas||''}" placeholder="cth: 120" onchange="bedengSetup[${t}].kapasitas=parseFloat(this.value)||0;saveBedeng();toast('💾 Tersimpan')">
       </div>
       <div style="font-size:11px;font-weight:700;color:var(--tm);text-transform:uppercase;letter-spacing:.5px;margin:10px 0 6px">Alokasi Pekerja</div>`;
+    pekerjaTetap(t).forEach((p,i)=>{
+      html+=`<div style="display:flex;gap:6px;align-items:center;margin-bottom:7px">
+        <div style="font-size:11px;font-weight:700;color:var(--tl);min-width:20px">T${i+1}</div>
+        <input class="fi2" type="text" placeholder="Nama pekerja tetap (tanpa persen)" value="${p.nama||''}" style="flex:1"
+          onchange="bedengSetup[${t}].tetap[${i}].nama=this.value;saveBedeng();toast('💾 Tersimpan')">
+      </div>`;
+    });
     s.pekerja.forEach((p,pi)=>{
       const isLast = pi === s.pekerja.length-1;
-      const canDelete = isLast && s.pekerja.length > 1;
+      const canDelete = isLast && s.pekerja.length > MATUN_CONF[t].hybridCount;
       html+=`<div style="display:flex;gap:6px;align-items:center;margin-bottom:7px">
         <div style="font-size:11px;font-weight:700;color:var(--tl);min-width:20px">P${pi+1}</div>
         <input class="fi2" type="text" placeholder="Nama pekerja" value="${p.nama||''}" style="flex:2"
@@ -3724,6 +3775,7 @@ function renderBedengSetup(locs) {
 function renderBedengSetupSG() { renderBedengSetup([4]); }
 function tambahPekerjaBedeng(t){
   if(!canEditLoc(t)){toast('🔒 Anda hanya punya akses lihat di sini');return;}
+  pekerjaTetap(t);
   bedengSetup[t].pekerja.push({nama:'',luas:0});
   renderBedengSetup(t===4?[4]:[1,2,3]);
   saveBedeng();
@@ -3732,7 +3784,8 @@ function tambahPekerjaBedeng(t){
 function hapusPekerjaBedeng(t){
   if(!canEditLoc(t)){toast('🔒 Anda hanya punya akses lihat di sini');return;}
   const s = bedengSetup[t];
-  if(s.pekerja.length<=1){toast('⚠️ Minimal 1 pekerja');return;}
+  if(!s.pekerja || !s.pekerja.length) return;
+  if(s.pekerja.length<=MATUN_CONF[t].hybridCount){toast('⚠️ 2 pekerja tetap tidak bisa dihapus');return;}
   const lastIdx = s.pekerja.length-1;
   const nm = s.pekerja[lastIdx].nama || `P${lastIdx+1}`;
   if(!confirm(`Hapus pekerja terakhir (${nm})? Data harian matun yang sudah diinput untuk pekerja ini tidak akan otomatis terhapus dari penyimpanan, tapi tidak akan tampil lagi di tabel.`))return;
@@ -3745,38 +3798,46 @@ function hapusPekerjaBedeng(t){
 // ── MATUN RENDER ──────────────────────────────────────────
 function renderMatun(t) {
   CURRENT_LOC = t;
+  if(!matunData[t]) matunData[t] = {};
+  // Ingat kotak yang sedang diisi supaya tidak lepas saat tabel diperbarui
+  const fokusId = document.activeElement && /^mi-/.test(document.activeElement.id) ? document.activeElement.id : '';
+  const garis = 'border-left:2px solid #f6ad72;';
+  const bulat = n => Math.round(n*100)/100;
+  const warna = p => p<20?'#c0392b':p<50?'#b8820f':'#1a6b3c';
   clampToAbsenMonth();
   const _sl=mcScrollGet();
   const days = getDays(currentMonth);
   const [y,m] = currentMonth.split('-').map(Number);
   const conf = MATUN_CONF[t];
   const setup = bedengSetup[t];
-  const np = setup.pekerja.length;
-  const hc = conf.hybridCount;
+  const kol = kolomMatun(t);
+  const np = kol.length;
 
   function getAkumLuas(pi, upToD) {
     let tot=0;
     for(let d=1;d<=upToD;d++) tot+=parseFloat(matunData[t][`MT-${currentMonth}-${t}-${d}-${pi}`]||0);
     return tot;
   }
+  // Total sisa & persen hanya dari pekerja yang punya persen (bagian diisi di database)
+  const berpersen = kol.filter(k=>k.persen && k.luas>0);
+  const dasar = berpersen.reduce((n,k)=>n+k.luas,0);
   function getSisaTotal(upToD) {
-    let totAkum=0;
-    for(let pi=0;pi<np;pi++) totAkum+=getAkumLuas(pi,upToD);
-    return (setup.kapasitas||0)-totAkum;
+    return berpersen.reduce((n,k)=>n+k.luas-getAkumLuas(k.id,upToD),0);
   }
+  const persenTotal = sisa => dasar>0 ? Math.round((sisa/dasar)*1000)/10 : 0;
 
   const lastD = days[days.length-1].d;
-  const sisaTot = getSisaTotal(lastD);
+  const sisaTot = bulat(getSisaTotal(lastD));
   const kap = setup.kapasitas||0;
-  const sisPct = kap>0 ? Math.round((sisaTot/kap)*100) : 0;
+  const sisPct = persenTotal(sisaTot);
 
   // Build header
   let thPekerja='';
   for(let pi=0;pi<np;pi++){
-    const nm=setup.pekerja[pi]?.nama||`P${pi+1}`;
-    const isHybrid=pi<hc;
-    const cols=isHybrid?3:4;
-    thPekerja+=`<th colspan="${cols}" style="background:rgba(124,58,237,.75);min-width:${cols*55}px">${nm}</th>`;
+    const nm=kol[pi].nama;
+    const isHybrid=!kol[pi].persen;
+    const cols=isHybrid?3:5;
+    thPekerja+=`<th colspan="${cols}" style="${garis}background:rgba(124,58,237,.75);min-width:${cols*55}px">${nm}</th>`;
   }
 
   // Tombol input cepat per pekerja
@@ -3784,8 +3845,8 @@ function renderMatun(t) {
   const mm = String(m).padStart(2,'0');
   let btnPekerja = '';
   for(let pi=0;pi<np;pi++){
-    const nm=setup.pekerja[pi]?.nama||`P${pi+1}`;
-    btnPekerja+=`<button onclick="openMatunMO(${t},${pi})"
+    const nm=kol[pi].nama;
+    btnPekerja+=`<button onclick="openMatunMO(${t},'${kol[pi].id}')"
       style="padding:6px 10px;background:#f5f3ff;border:1.5px solid #ddd6fe;border-radius:8px;
       font-size:12px;font-weight:700;color:#7C3AED;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:4px">
       <i class="ti ti-plus" style="font-size:13px"></i>${nm}</button>`;
@@ -3807,22 +3868,24 @@ function renderMatun(t) {
     <div style="font-size:10px;font-weight:700;color:var(--tm);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">Input Cepat per Pekerja</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">${btnPekerja}</div>
   </div>
-  <div class="tbl-wrap"><table style="min-width:${70+np*180}px;table-layout:auto">
+  <div class="tbl-wrap"><table style="min-width:${100+np*215}px;table-layout:auto">
   <thead>
     <tr>
       <th class="td-sticky" rowspan="2" style="min-width:46px;z-index:3;font-size:9px">Tgl</th>
       ${thPekerja}
-      <th rowspan="2" style="min-width:30px;font-size:9px">TOT</th>
+      <th rowspan="2" style="${garis}min-width:30px;font-size:9px">TOT</th>
+      <th rowspan="2" style="min-width:34px;font-size:9px">Sisa</th>
       <th rowspan="2" style="min-width:34px;font-size:9px">Sisa%</th>
     </tr>
     <tr>`;
   for(let pi=0;pi<np;pi++){
-    const isHybrid=pi<hc;
-    html+=`<th style="font-size:9px;background:rgba(124,58,237,.55);min-width:40px">Luas</th>
+    const isHybrid=!kol[pi].persen;
+    html+=`<th style="${garis}font-size:9px;background:rgba(124,58,237,.55);min-width:40px">Luas</th>
            <th style="font-size:9px;background:rgba(124,58,237,.55);min-width:75px">Pekerjaan</th>
            <th style="font-size:9px;background:rgba(124,58,237,.55);min-width:75px">Ket</th>`;
     if(!isHybrid){
-      html+=`<th style="font-size:9px;background:rgba(124,58,237,.4);min-width:30px">%</th>`;
+      html+=`<th style="font-size:9px;background:rgba(124,58,237,.4);min-width:34px">Sisa</th>
+             <th style="font-size:9px;background:rgba(124,58,237,.4);min-width:30px">%</th>`;
     }
   }
   html+=`</tr></thead><tbody>`;
@@ -3834,51 +3897,71 @@ function renderMatun(t) {
       <td class="td-sticky" style="${we?'background:#fdf8f5;':''}font-weight:600;font-size:10px;white-space:nowrap">${d}/${m}</td>`;
 
     for(let pi=0;pi<np;pi++){
-      const isHybrid=pi<hc;
-      const kLuas=`MT-${currentMonth}-${t}-${d}-${pi}`;
-      const kPek=`MT-${currentMonth}-${t}-${d}-${pi}-pek`;
-      const kKet=`MT-${currentMonth}-${t}-${d}-${pi}-ket`;
+      const k=kol[pi], isHybrid=!k.persen;
+      const kLuas=`MT-${currentMonth}-${t}-${d}-${k.id}`;
+      const kPek=`MT-${currentMonth}-${t}-${d}-${k.id}-pek`;
+      const kKet=`MT-${currentMonth}-${t}-${d}-${k.id}-ket`;
       const luas=parseFloat(matunData[t][kLuas]||0);
       const pek=matunData[t][kPek]||'';
       const ket=matunData[t][kKet]||'';
       totHarian+=luas;
 
-      rowHtml+=`<td style="padding:2px">
-        <input type="number" value="${luas||''}" placeholder="0" step="0.1"
+      rowHtml+=`<td style="${garis}padding:2px">
+        <input type="number" id="mi-${d}-${k.id}-l" value="${luas||''}" placeholder="0" step="0.1"
           style="width:100%;min-width:36px;border:1px solid var(--b);border-radius:5px;padding:2px 4px;font-size:11px;background:var(--bg);color:var(--t);text-align:center"
-          onchange="matunData[${t}]['${kLuas}']=this.value;updateMatunSummary(${t})">
+          onchange="isiMatun(${t},'${kLuas}',this.value)">
       </td>
       <td style="padding:2px">
-        <input type="text" value="${pek.replace(/'/g,"&#39;")}" placeholder="Pekerjaan"
+        <input type="text" id="mi-${d}-${k.id}-p" value="${pek.replace(/"/g,"&quot;")}" placeholder="Pekerjaan"
           style="width:100%;min-width:70px;border:1px solid var(--b);border-radius:5px;padding:2px 4px;font-size:11px;background:var(--bg);color:var(--t)"
-          onchange="matunData[${t}]['${kPek}']=this.value">
+          onchange="isiMatun(${t},'${kPek}',this.value)">
       </td>
       <td style="padding:2px">
-        <input type="text" value="${ket.replace(/'/g,"&#39;")}" placeholder="Ket"
+        <input type="text" id="mi-${d}-${k.id}-k" value="${ket.replace(/"/g,"&quot;")}" placeholder="Ket"
           style="width:100%;min-width:70px;border:1px solid var(--b);border-radius:5px;padding:2px 4px;font-size:11px;background:var(--bg);color:var(--t)"
-          onchange="matunData[${t}]['${kKet}']=this.value">
+          onchange="isiMatun(${t},'${kKet}',this.value)">
       </td>`;
 
       if(!isHybrid){
-        const akum=getAkumLuas(pi,d);
-        const luasBag=setup.pekerja[pi]?.luas||0;
-        const sisa=luasBag-akum;
+        const akum=getAkumLuas(k.id,d);
+        const luasBag=k.luas;
+        const sisa=bulat(luasBag-akum);
         const pct=luasBag>0?Math.round((sisa/luasBag)*100):0;
+        rowHtml+=`<td style="font-weight:700;color:${warna(pct)};font-size:11px;text-align:center">${luasBag?sisa:''}</td>`;
         rowHtml+=`<td style="font-weight:700;color:${pct<20?'#c0392b':pct<50?'#b8820f':'#1a6b3c'};font-size:10px;text-align:center;min-width:30px">${luasBag?pct+'%':''}</td>`;
       }
     }
     const sisaD=getSisaTotal(d);
-    const sisPctD=kap>0?Math.round((sisaD/kap)*100):0;
-    rowHtml+=`<td style="font-weight:700;color:var(--or);text-align:center;font-size:11px">${totHarian||''}</td>
-              <td style="font-weight:700;color:${sisPctD<20?'#c0392b':sisPctD<50?'#b8820f':'#1a6b3c'};text-align:center;font-size:10px">${kap?sisPctD+'%':''}</td>
+    const sisPctD=persenTotal(sisaD);
+    rowHtml+=`<td style="${garis}font-weight:700;color:var(--or);text-align:center;font-size:11px">${totHarian?bulat(totHarian):''}</td>
+              <td style="font-weight:700;color:${warna(sisPctD)};text-align:center;font-size:11px">${dasar?bulat(sisaD):''}</td>
+              <td style="font-weight:700;color:${sisPctD<20?'#c0392b':sisPctD<50?'#b8820f':'#1a6b3c'};text-align:center;font-size:10px">${dasar?sisPctD+'%':''}</td>
               </tr>`;
     html+=rowHtml;
   });
+
+  // Baris TOTAL
+  const sel = (isi, gaya='') => `<td style="font-weight:700;text-align:center;font-size:11px;background:var(--orp);border-top:2px solid var(--or);${gaya}">${isi}</td>`;
+  let semua = 0;
+  html+=`<tr><td class="td-sticky" style="font-weight:800;font-size:10px;color:var(--or);background:var(--orp);border-top:2px solid var(--or)">TOTAL</td>`;
+  for(let pi=0;pi<np;pi++){
+    const k=kol[pi], akum=getAkumLuas(k.id,lastD);
+    semua+=akum;
+    html+=sel(bulat(akum),garis)+sel('')+sel('');
+    if(k.persen){
+      const luasBag=k.luas;
+      const sisa=bulat(luasBag-akum);
+      const pct=luasBag>0?Math.round((sisa/luasBag)*100):0;
+      html+=sel(luasBag?sisa:'',`color:${warna(pct)}`)+sel(luasBag?pct+'%':'',`color:${warna(pct)}`);
+    }
+  }
+  html+=sel(bulat(semua),garis+'color:var(--or)')+sel(dasar?sisaTot:'',`color:${warna(sisPct)}`)+sel(dasar?sisPct+'%':'',`color:${warna(sisPct)}`)+`</tr>`;
 
   html+=`</tbody></table></div>`;
   document.getElementById('MC').innerHTML=html;
   mcScrollSet(_sl);
   applyReadOnlyGuard();
+  if(fokusId){ const el=document.getElementById(fokusId); if(el) el.focus({preventScroll:true}); }
 }
 
 // ── MODAL INPUT MATUN ─────────────────────────────────────
@@ -3892,7 +3975,7 @@ function openMatunMO(t, pi) {
   const maxDate = `${y}-${mm}-${String(days[days.length-1].d).padStart(2,'0')}`;
   const setup = bedengSetup[t];
   const conf = MATUN_CONF[t];
-  const nmPekerja = setup.pekerja[pi]?.nama || `Pekerja ${pi+1}`;
+  const nmPekerja = kolomMatun(t).find(k=>k.id===String(pi))?.nama || '';
 
   moCtx = {type:'matun', t, pi};
   document.getElementById('mo-title').textContent = `Matun — ${nmPekerja}`;
@@ -3910,7 +3993,7 @@ function openMatunMO(t, pi) {
     </div>
     <div class="fg2" style="margin-top:8px"><label>Tanggal</label>
       <input class="fi2" type="date" id="mt-tgl" min="${minDate}" max="${maxDate}" value="${defDate}"
-        onchange="prefillMatunFields(${t},${pi},this.value)">
+        onchange="prefillMatunFields(${t},'${pi}',this.value)">
     </div>
     <div class="fg2"><label>Luas (bedeng)</label>
       <input class="fi2" type="number" id="mt-luas" placeholder="0" step="0.1" value="${matunData[t][kL0]||''}">
@@ -3935,37 +4018,16 @@ function prefillMatunFields(t, pi, tglVal) {
   const ek = document.getElementById('mt-ket');  if(ek) ek.value = matunData[t][kK]||'';
 }
 
-// ── UPDATE MATUN SUMMARY (tanpa full re-render) ───────────
-function updateMatunSummary(t) {
-  const days = getDays(currentMonth);
-  const conf = MATUN_CONF[t];
-  const setup = bedengSetup[t];
-  const np = setup.pekerja.length;
-  const hc = conf.hybridCount;
-  const kap = setup.kapasitas||0;
-  const lastD = days[days.length-1].d;
-
-  function getAkumLuas(pi, upToD) {
-    let tot=0;
-    for(let d=1;d<=upToD;d++) tot+=parseFloat(matunData[t][`MT-${currentMonth}-${t}-${d}-${pi}`]||0);
-    return tot;
-  }
-  function getSisaTotal(upToD) {
-    let totAkum=0;
-    for(let pi=0;pi<np;pi++) totAkum+=getAkumLuas(pi,upToD);
-    return kap-totAkum;
-  }
-
-  const sisaTot = getSisaTotal(lastD);
-  const sisPct = kap>0 ? Math.round((sisaTot/kap)*100) : 0;
-
-  // Update summary bar
-  const sumEl = document.getElementById(`matun-sum-${t}`);
-  if(sumEl) {
-    sumEl.innerHTML = `<span>Kapasitas: <strong>${kap}</strong></span>
-      <span>Sisa Bedeng: <strong style="color:var(--or)">${sisaTot}</strong></span>
-      <span>Sisa: <strong style="color:${sisPct<20?'#c0392b':sisPct<50?'#b8820f':'#1a6b3c'}">${sisPct}%</strong></span>`;
-  }
+// ── ISI LANGSUNG DI TABEL: simpan & hitung ulang ─────────
+function isiMatun(t, key, val) {
+  if(!canEditHalamanIni()) return;
+  if(!matunData[t]) matunData[t] = {};
+  if(val) matunData[t][key] = val; else delete matunData[t][key];
+  // ditunda sebentar agar kursor sempat pindah ke kotak berikutnya
+  setTimeout(()=>{
+    saveMatun();
+    if(document.getElementById(`matun-sum-${t}`)) renderMatun(t);
+  },0);
 }
 
 function showMO(){document.getElementById('MO').classList.add('show');}
@@ -4065,6 +4127,8 @@ function saveMO(){
     bunga[mc.i]=nm;hideMO();renderJenisBunga();saveBunga();toast('✅ Bunga diperbarui');
   } else if(mc.type==='kas'){
     const row={tgl:document.getElementById('kas-tgl').value,ket:document.getElementById('kas-ket').value,masuk:parseFloat(document.getElementById('kas-masuk').value)||0,keluar:parseFloat(document.getElementById('kas-keluar').value)||0};
+    // Firebase tidak menyimpan daftar kosong, jadi buku kas yang belum ada isinya dibuat dulu
+    kasData[mc.kas]=Object.values(kasData[mc.kas]||{});
     if(mc.idx>=0){kasData[mc.kas][mc.idx]=row;}else{kasData[mc.kas].push(row);}
     hideMO();renderKas(mc.kas);saveKas();toast(mc.idx>=0?'✅ Transaksi diperbarui':'✅ Transaksi disimpan');
   } else if(mc.type==='obat'||mc.type==='obat-edit'){
@@ -4225,7 +4289,7 @@ const PX = {
     const tgl = `${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()}`;
     return `<div class="header">
       <div class="header-left">
-        <h1>🌸 Wawan Bunga</h1>
+        <h1><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" style="vertical-align:-.12em;display:inline-block"><g fill="#F472B6" stroke="#fff" stroke-width=".8"><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(0 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(72 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(144 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(216 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(288 12 12)"/></g><circle cx="12" cy="12" r="3.3" fill="#FBBF24" stroke="#fff" stroke-width=".8"/></svg> Wawan Flower</h1>
         <h2>${judul}</h2>
         <div class="sub">${sub}</div>
       </div>
@@ -4743,14 +4807,14 @@ function printPenjualan() {
       <td>${fmtTgl(r.tgl)}</td>
       <td>${r.nama||'-'}</td>
       <td>${r.bunga||'-'}</td>
-      <td class="r">${r.jumlah||0} tgk</td>
+      <td class="r">${r.jumlah||0} tangkai</td>
       <td class="r">${r.harga?fmtRp(r.harga):'-'}</td>
       <td class="r" style="font-weight:700;color:#C2500A">${fmtRp(tot)}</td>
     </tr>`;
   }).join('');
 
   let tRekap=Object.entries(rekapBunga).map(([b,v])=>
-    `<tr><td>${b}</td><td class="r">${v.jml} tgk</td><td class="r" style="font-weight:700;color:#C2500A">${fmtRp(v.total)}</td></tr>`
+    `<tr><td>${b}</td><td class="r">${v.jml} tangkai</td><td class="r" style="font-weight:700;color:#C2500A">${fmtRp(v.total)}</td></tr>`
   ).join('');
 
   const html = PX.open(`Penjualan ${mn} ${y}`)
@@ -4766,7 +4830,7 @@ function printPenjualan() {
           <table>
             <thead><tr><th class="l">Bunga</th><th>Jumlah</th><th>Total</th></tr></thead>
             <tbody>${tRekap||`<tr><td colspan="3" style="text-align:center;color:#999">-</td></tr>`}</tbody>
-            <tfoot><tr class="total"><td>TOTAL</td><td class="r">${totalTangkai} tgk</td><td class="r">${fmtRp(totalBulan)}</td></tr></tfoot>
+            <tfoot><tr class="total"><td>TOTAL</td><td class="r">${totalTangkai} tangkai</td><td class="r">${fmtRp(totalBulan)}</td></tr></tfoot>
           </table>
         </div>
       </div>
@@ -4779,7 +4843,7 @@ function printPenjualan() {
         <tbody>${tDetail||`<tr><td colspan="6" style="text-align:center;color:#999;padding:10px">Belum ada data</td></tr>`}</tbody>
         <tfoot><tr class="total">
           <td colspan="3">TOTAL</td>
-          <td class="r">${totalTangkai} tgk</td><td></td>
+          <td class="r">${totalTangkai} tangkai</td><td></td>
           <td class="r">${fmtRp(totalBulan)}</td>
         </tr></tfoot>
       </table>`
@@ -6482,7 +6546,7 @@ function jtPrint(lok) {
   let grandJP=0; Object.values(rw).forEach(v=>grandJP+=v.jTanam);
 
   const html = PX.open(`Jumlah Tanaman ${conf.nama}`)
-    + PX.header(`Jumlah Tanaman — ${conf.nama}`, `Dicetak dari Wawan Bunga v14`)
+    + PX.header(`Jumlah Tanaman — ${conf.nama}`, `Dicetak dari Wawan Flower v14`)
     + `<p style="font-weight:700;text-align:center;font-size:13px;margin-bottom:8px">JUMLAH TANAMAN ${conf.nama.toUpperCase()}</p>
     <table><thead>${thHtml}</thead><tbody>${bodyHtml}${gtRow}</tbody></table>
     <p style="font-weight:700;margin:10px 0 4px;font-size:11px">Rekap Per Warna | Total Bedeng: <span style="color:#C2500A">${totalBedengPrint}</span></p>
@@ -6591,7 +6655,7 @@ function mergePUVCells(remote) {
 function renderPlastikUVMenu() {
   document.getElementById('MC').innerHTML = `
     <div class="sec" style="margin-top:4px">Plastik UV — Pilih Lokasi</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px">
       <div class="menu-card green" onclick="navPUV1()" style="padding:10px 6px">
         <div class="mc-icon-wrap" style="background:#edf7f1;width:34px;height:34px"><i class="ti ti-map-pin" style="font-size:16px;color:#1a6b3c"></i></div>
         <div class="mc-label" style="font-size:11px">Kalibanger</div>
@@ -6605,11 +6669,6 @@ function renderPlastikUVMenu() {
       <div class="menu-card purple" onclick="navPUV3()" style="padding:10px 6px">
         <div class="mc-icon-wrap" style="background:#f5f3ff;width:34px;height:34px"><i class="ti ti-map-pin" style="font-size:16px;color:#7C3AED"></i></div>
         <div class="mc-label" style="font-size:11px">Ngadikerso</div>
-        <div class="mc-sub" style="font-size:9px">Plastik UV</div>
-      </div>
-      <div class="menu-card gold" onclick="navPUVSG()" style="padding:10px 6px">
-        <div class="mc-icon-wrap" style="background:#fefce8;width:34px;height:34px"><i class="ti ti-map-pin" style="font-size:16px;color:#b8820f"></i></div>
-        <div class="mc-label" style="font-size:11px">Sawah Gondang</div>
         <div class="mc-sub" style="font-size:9px">Plastik UV</div>
       </div>
     </div>`;
