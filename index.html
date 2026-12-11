@@ -294,6 +294,7 @@ tr:nth-child(even) .puv-cell-sub{background:#fdf8f5}
   font-size:11.5px;font-weight:700;cursor:pointer}
 .puv-menu-action{display:flex;align-items:center;justify-content:center;gap:7px;padding:11px;
   border:none;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;color:#fff}
+.tbl-putih tbody td{background:#fff;color:#1f1f1f}
 </style>
 </head>
 <body>
@@ -3336,7 +3337,7 @@ function renderKas(tp){
     const angka=n=>(n<0?'-':'')+'Rp'+Math.abs(n).toLocaleString('id-ID');
     const td='padding:6px 2px;font-size:10px;', kanan=td+'text-align:right;white-space:nowrap;letter-spacing:-.2px;';
     let jalan=0;
-    html+=`<div class="tbl-wrap"><table style="min-width:0"><thead><tr>${['Tgl','Keterangan','Masuk','Keluar','Saldo',''].map(h=>`<th style="padding:7px 2px;font-size:10px">${h}</th>`).join('')}</tr></thead><tbody>`;
+    html+=`<div class="tbl-wrap" style="background:#fff"><table class="tbl-putih" style="min-width:0"><thead><tr>${['Tgl','Keterangan','Masuk','Keluar','Saldo',''].map(h=>`<th style="padding:7px 2px;font-size:10px">${h}</th>`).join('')}</tr></thead><tbody>`;
     [...rows].sort((p,q)=>String(p.tgl).localeCompare(String(q.tgl))).forEach(r=>{
       const ai=allRows.indexOf(r);
       jalan+=(r.masuk||0)-(r.keluar||0);
@@ -3378,6 +3379,9 @@ function openKasMO(tp,idx){
 const DOSIS_OPTS=['0.5','1','1.25','1.5','2'];
 function dosisSel(id,val=''){return `<select class="fi2" id="${id}" style="width:72px;flex-shrink:0">${DOSIS_OPTS.map(d=>`<option value="${d}"${d==val?'selected':''}>${d}</option>`).join('')}</select>`;}
 
+// Saring catatan Obat & Drip sesuai bulan yang dipilih
+const diBulanIni = r => !r.tgl || String(r.tgl).startsWith(currentMonth);
+
 // Tabel ringkas Obat & Drip: urut tanggal, satu catatan satu baris
 function tglPendek(tgl){
   const p=String(tgl||'').split('-');
@@ -3385,8 +3389,8 @@ function tglPendek(tgl){
 }
 function tabelRingkas(judul, rows, sel, menu){
   const td='padding:6px 2px;font-size:10px;min-width:0;text-align:center;';
-  let h=`<div class="tbl-wrap"><table style="min-width:0"><thead><tr>${judul.concat('').map(j=>`<th style="padding:7px 2px;font-size:10px">${j}</th>`).join('')}</tr></thead><tbody>`;
-  rows.map((r,i)=>[r,i]).sort((a,b)=>String(a[0].tgl).localeCompare(String(b[0].tgl))).forEach(([r,i])=>{
+  let h=`<div class="tbl-wrap" style="background:#fff"><table class="tbl-putih" style="min-width:0"><thead><tr>${judul.concat('').map(j=>`<th style="padding:7px 2px;font-size:10px">${j}</th>`).join('')}</tr></thead><tbody>`;
+  rows.map((r,i)=>[r,i]).filter(([r])=>diBulanIni(r)).sort((a,b)=>String(a[0].tgl).localeCompare(String(b[0].tgl))).forEach(([r,i])=>{
     h+=`<tr><td style="${td}padding-left:4px;white-space:nowrap;font-weight:700;color:var(--or)">${tglPendek(r.tgl)}</td>${sel(r).map(v=>`<td style="${td}">${v}</td>`).join('')}<td style="${td}padding:0;width:16px;text-align:right"><button class="bsm" style="width:16px;min-width:0;padding:4px 0;background:none;border:none;color:var(--tm);font-size:15px;font-weight:700" onclick="${menu(i)}" aria-label="Menu edit atau hapus">⋮</button></td></tr>`;
   });
   return h+`</tbody></table></div>`;
@@ -3411,9 +3415,9 @@ function renderObat(t){
       ${buildMonthOptsAbsen(currentMonth)}
     </select>
   </div>`;
-  if(!rows.length)html+=`<div class="cd" style="text-align:center;padding:20px;color:var(--tl)">Belum ada data bulan ini</div>`;
+  if(!rows.some(diBulanIni))html+=`<div class="cd" style="text-align:center;padding:20px;color:var(--tl)">Belum ada data bulan ini</div>`;
   const o=(n,d)=>n?`${n}${d?` (${d})`:''}`:'';
-  if(rows.length) html+=tabelRingkas(['Tgl','Ket','Vol','Insek','Fungi','P.Daun','Guntur'],
+  if(rows.some(diBulanIni)) html+=tabelRingkas(['Tgl','Ket','Vol','Insek','Fungi','P.Daun','Guntur'],
     rows, r=>[r.ket||'', r.vol?r.vol+'L':'', o(r.insek,r.insekDosis), o(r.fungi,r.fungiDosis), o(r.pdaun,r.pdaunDosis), o(r.guntur,r.gunturDosis)],
     i=>`obatMenu(event,${t},${i})`);
   document.getElementById('MC').innerHTML=html;
@@ -3483,8 +3487,8 @@ function renderDrip(t){
   <select onchange="currentMonth=this.value;renderDrip(${t})" class="sel-month" style="margin-bottom:8px">
     ${buildMonthOptsAbsen(currentMonth)}
   </select>`;
-  if(!rows.length)html+=`<div class="cd" style="text-align:center;padding:20px;color:var(--tl)">Belum ada data bulan ini</div>`;
-  if(rows.length) html+=tabelRingkas(['Tgl','Nama','A','B','C','Zara','Urea','Kls','Cuci'],
+  if(!rows.some(diBulanIni))html+=`<div class="cd" style="text-align:center;padding:20px;color:var(--tl)">Belum ada data bulan ini</div>`;
+  if(rows.some(diBulanIni)) html+=tabelRingkas(['Tgl','Nama','A','B','C','Zara','Urea','Kls','Cuci'],
     rows, r=>[r.nama||'', r.blokA||'', r.blokB||'', r.blokC||'', r.zara||'', r.urea||'', r.kalsium||'', r.cuci?'✓':''],
     i=>`dripMenu(event,${t},${i})`);
   document.getElementById('MC').innerHTML=html;
@@ -4770,7 +4774,7 @@ function printKas(tp) {
 // ── PRINT DRIP ────────────────────────────────────────────
 function printDrip(t) {
   const [y,m]=currentMonth.split('-').map(Number); const mn=monthN[m];
-  const rows=dripData[t]||[];
+  const rows=Object.values(dripData[t]||{}).filter(diBulanIni).sort((a,b)=>String(a.tgl).localeCompare(String(b.tgl)));
 
   let tBody=rows.map(r=>{
     const blok=[r.blokA?`A:${r.blokA}`:null,r.blokB?`B:${r.blokB}`:null,r.blokC?`C:${r.blokC}`:null].filter(Boolean).join(', ');
