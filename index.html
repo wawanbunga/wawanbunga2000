@@ -3256,7 +3256,7 @@ function renderPanenRekap(){
 // Menu titik tiga di tabel Kas
 function tutupKasMenu(){ const m=document.getElementById('kas-menu'); if(m) m.remove(); }
 function kasMenu(e,tp,ai){
-  barisMenu(e, ()=>openKasMO(tp,ai), ()=>{ kasData[tp].splice(ai,1); renderKas(tp); });
+  barisMenu(e, ()=>openKasMO(tp,ai), ()=>{ kasData[tp].splice(ai,1); saveKas(); renderKas(tp); });
 }
 function jualMenu(e,ai){
   barisMenu(e, ()=>openPenjualanMO(ai), ()=>{ penjualanData.splice(ai,1); savePenjualan(); renderPenjualan(); });
