@@ -3161,6 +3161,7 @@ function hapusPanen(t,bi){
   const d=moCtx.d;
   delete panenData[t][`P-${currentMonth}-${t}-${d}-${bi}`];
   const el=document.getElementById('pn-b-'+bi);if(el)el.value='';
+  savePanen();
   toast('🗑️ Data dihapus');
 }
 function hapusPanenRusak(t){
@@ -3168,6 +3169,7 @@ function hapusPanenRusak(t){
   const d=moCtx.d;
   delete panenData[t][`P-${currentMonth}-${t}-${d}-rusak`];
   const er=document.getElementById('pn-rusak');if(er)er.value='';
+  savePanen();
   toast('🗑️ Data dihapus');
 }
 
@@ -3200,7 +3202,27 @@ function openEditBunga(i){
   document.getElementById('mo-body').innerHTML=`<div class="fg2"><label>Nama Bunga</label><input class="fi2" type="text" id="bn-nm" value="${bunga[i]}"></div>`;
   showMO();
 }
-function delBunga(i){if(!confirm('Hapus '+bunga[i]+'?'))return;bunga.splice(i,1);renderJenisBunga();toast('Bunga dihapus');}
+function delBunga(i){
+  // data panen menempel pada urutan bunga: P-tahun-bulan-lokasi-tanggal-urutan
+  const pola=/^(P-\d{4}-\d{2}-\d+-\d+-)(\d+)$/;
+  let isi=0;
+  Object.values(panenData).forEach(o=>Object.entries(o||{}).forEach(([k,v])=>{const m=k.match(pola); if(m&&+m[2]===i&&v) isi++;}));
+  const info=isi?`\n\n${isi} catatan panen bunga ini di SEMUA bulan ikut terhapus.`:'';
+  if(!confirm('Hapus '+bunga[i]+'?'+info))return;
+  Object.values(panenData).forEach(o=>{
+    if(!o) return;
+    const baru={};
+    Object.keys(o).forEach(k=>{
+      const m=k.match(pola); if(!m||+m[2]<i) return;
+      if(+m[2]>i) baru[m[1]+(+m[2]-1)]=o[k];
+      delete o[k];
+    });
+    Object.assign(o,baru);
+  });
+  bunga.splice(i,1);
+  savePanen(); saveBunga();
+  renderJenisBunga();toast('Bunga dihapus');
+}
 
 function renderPanenRekap(){
   clampToAbsenMonth();
@@ -3356,10 +3378,31 @@ function openKasMO(tp,idx){
 const DOSIS_OPTS=['0.5','1','1.25','1.5','2'];
 function dosisSel(id,val=''){return `<select class="fi2" id="${id}" style="width:72px;flex-shrink:0">${DOSIS_OPTS.map(d=>`<option value="${d}"${d==val?'selected':''}>${d}</option>`).join('')}</select>`;}
 
+// Tabel ringkas Obat & Drip: urut tanggal, satu catatan satu baris
+function tglPendek(tgl){
+  const p=String(tgl||'').split('-');
+  return p.length===3 ? `${+p[2]} ${['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][p[1]-1]}` : '-';
+}
+function tabelRingkas(judul, rows, sel, menu){
+  const td='padding:6px 2px;font-size:10px;min-width:0;text-align:center;';
+  let h=`<div class="tbl-wrap"><table style="min-width:0"><thead><tr>${judul.concat('').map(j=>`<th style="padding:7px 2px;font-size:10px">${j}</th>`).join('')}</tr></thead><tbody>`;
+  rows.map((r,i)=>[r,i]).sort((a,b)=>String(a[0].tgl).localeCompare(String(b[0].tgl))).forEach(([r,i])=>{
+    h+=`<tr><td style="${td}padding-left:4px;white-space:nowrap;font-weight:700;color:var(--or)">${tglPendek(r.tgl)}</td>${sel(r).map(v=>`<td style="${td}">${v}</td>`).join('')}<td style="${td}padding:0;width:16px;text-align:right"><button class="bsm" style="width:16px;min-width:0;padding:4px 0;background:none;border:none;color:var(--tm);font-size:15px;font-weight:700" onclick="${menu(i)}" aria-label="Menu edit atau hapus">⋮</button></td></tr>`;
+  });
+  return h+`</tbody></table></div>`;
+}
+function obatMenu(e,t,i){
+  barisMenu(e, ()=>editObatMO(t,i), ()=>{ obatData[t].splice(i,1); saveObat(); renderObat(t); });
+}
+function dripMenu(e,t,i){
+  barisMenu(e, ()=>editDripMO(t,i), ()=>{ dripData[t].splice(i,1); saveDrip(); renderDrip(t); });
+}
+
 function renderObat(t){
   CURRENT_LOC = t;
   clampToAbsenMonth();
   const _sl=mcScrollGet();
+  tutupKasMenu();
   const rows=obatData[t]||[];
   const[y,m]=currentMonth.split('-').map(Number);
   let html=`<div style="margin-bottom:10px">
@@ -3369,26 +3412,10 @@ function renderObat(t){
     </select>
   </div>`;
   if(!rows.length)html+=`<div class="cd" style="text-align:center;padding:20px;color:var(--tl)">Belum ada data bulan ini</div>`;
-  rows.forEach((r,i)=>{
-    const obatParts=[
-      r.insek?`Insek:${r.insek}(${r.insekDosis})`:null,
-      r.fungi?`Fungi:${r.fungi}(${r.fungiDosis})`:null,
-      r.pdaun?`PDaun:${r.pdaun}(${r.pdaunDosis})`:null,
-      r.guntur?`Guntur:${r.guntur}(${r.gunturDosis})`:null,
-    ].filter(Boolean).join(' · ');
-    html+=`<div class="cd" style="padding:8px 10px">
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-        <span style="font-size:11px;font-weight:700;color:var(--or);white-space:nowrap">📅 ${r.tgl||'-'}</span>
-        ${r.ket?`<span style="font-size:11px;color:var(--tl)">KET: ${r.ket}</span>`:''}
-        ${r.vol?`<span style="font-size:11px;color:var(--tm)">volume: ${r.vol}L</span>`:''}
-        ${obatParts?`<span style="font-size:11px;color:#7C3AED">Obat: ${obatParts}</span>`:''}
-        <span style="margin-left:auto;display:flex;gap:4px;flex-shrink:0">
-          <button class="bsm bsm-o" style="padding:4px 8px;font-size:11px" onclick="editObatMO(${t},${i})" aria-label="Edit"><i class="ti ti-edit" aria-hidden="true"></i></button>
-          <button class="bsm bsm-r" style="padding:4px 8px;font-size:11px" onclick="obatData[${t}].splice(${i},1);renderObat(${t})" aria-label="Hapus"><i class="ti ti-trash" aria-hidden="true"></i></button>
-        </span>
-      </div>
-    </div>`;
-  });
+  const o=(n,d)=>n?`${n}${d?` (${d})`:''}`:'';
+  if(rows.length) html+=tabelRingkas(['Tgl','Ket','Vol','Insek','Fungi','P.Daun','Guntur'],
+    rows, r=>[r.ket||'', r.vol?r.vol+'L':'', o(r.insek,r.insekDosis), o(r.fungi,r.fungiDosis), o(r.pdaun,r.pdaunDosis), o(r.guntur,r.gunturDosis)],
+    i=>`obatMenu(event,${t},${i})`);
   document.getElementById('MC').innerHTML=html;
   mcScrollSet(_sl);
   applyReadOnlyGuard();
@@ -3446,6 +3473,7 @@ function renderDrip(t){
   CURRENT_LOC = t;
   clampToAbsenMonth();
   const _sl=mcScrollGet();
+  tutupKasMenu();
   const rows=dripData[t]||[];
   const[y,m]=currentMonth.split('-').map(Number);
   let html=`<div style="display:flex;gap:6px;margin-bottom:8px">
@@ -3456,23 +3484,9 @@ function renderDrip(t){
     ${buildMonthOptsAbsen(currentMonth)}
   </select>`;
   if(!rows.length)html+=`<div class="cd" style="text-align:center;padding:20px;color:var(--tl)">Belum ada data bulan ini</div>`;
-  rows.forEach((r,i)=>{
-    const blokParts=[r.blokA?`A:${r.blokA}`:null,r.blokB?`B:${r.blokB}`:null,r.blokC?`C:${r.blokC}`:null].filter(Boolean).join(' · ');
-    const pupukParts=[r.zara?`Zara:${r.zara}`:null,r.urea?`Urea:${r.urea}`:null,r.kalsium?`Kls:${r.kalsium}`:null].filter(Boolean).join(' · ');
-    html+=`<div class="cd" style="padding:8px 10px">
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-        <span style="font-size:11px;font-weight:700;color:var(--or);white-space:nowrap">📅 ${r.tgl||'-'}</span>
-        ${r.nama?`<span style="font-size:11px;color:var(--tl)">· ${r.nama}</span>`:''}
-        ${blokParts?`<span style="font-size:11px;color:var(--tm)">blok : ${blokParts}</span>`:''}
-        ${pupukParts?`<span style="font-size:11px;color:#1D4ED8">pupuk : ${pupukParts}</span>`:''}
-        ${r.cuci?`<span class="badge b-gr" style="font-size:10px;padding:1px 6px">✓ Cuci saringan</span>`:''}
-        <span style="margin-left:auto;display:flex;gap:4px;flex-shrink:0">
-          <button class="bsm bsm-o" style="padding:4px 8px;font-size:11px" onclick="editDripMO(${t},${i})" aria-label="Edit"><i class="ti ti-edit" aria-hidden="true"></i></button>
-          <button class="bsm bsm-r" style="padding:4px 8px;font-size:11px" onclick="dripData[${t}].splice(${i},1);renderDrip(${t})" aria-label="Hapus"><i class="ti ti-trash" aria-hidden="true"></i></button>
-        </span>
-      </div>
-    </div>`;
-  });
+  if(rows.length) html+=tabelRingkas(['Tgl','Nama','A','B','C','Zara','Urea','Kls','Cuci'],
+    rows, r=>[r.nama||'', r.blokA||'', r.blokB||'', r.blokC||'', r.zara||'', r.urea||'', r.kalsium||'', r.cuci?'✓':''],
+    i=>`dripMenu(event,${t},${i})`);
   document.getElementById('MC').innerHTML=html;
   mcScrollSet(_sl);
   applyReadOnlyGuard();
@@ -4145,6 +4159,7 @@ function saveMO(){
       guntur:document.getElementById('ob-guntur').value,
       gunturDosis:document.getElementById('ob-gunturDosis').value,
     };
+    obatData[mc.t]=Object.values(obatData[mc.t]||{});
     if(mc.type==='obat-edit'){obatData[mc.t][mc.idx]=row;}else{obatData[mc.t].push(row);}
     hideMO();renderObat(mc.t);saveObat();toast(mc.type==='obat-edit'?'✅ Obat diperbarui':'✅ Obat disimpan');
   } else if(mc.type==='drip'||mc.type==='drip-edit'){
@@ -4159,6 +4174,7 @@ function saveMO(){
       kalsium:document.getElementById('dr-kalsium').value,
       cuci:document.getElementById('dr-cuci').checked
     };
+    dripData[mc.t]=Object.values(dripData[mc.t]||{});
     if(mc.type==='drip-edit'){dripData[mc.t][mc.idx]=row;}else{dripData[mc.t].push(row);}
     hideMO();renderDrip(mc.t);saveDrip();toast(mc.type==='drip-edit'?'✅ Drip diperbarui':'✅ Drip disimpan');
   } else if(mc.type==='jual'){
@@ -5506,6 +5522,7 @@ function jtSisipBaris(lok, blk, afterDataIdx) {
   if(wrap) wrap.innerHTML = jtRenderTblWrap(lok, conf, conf.hasKacang);
   const rekapEl = document.getElementById(`jt-rekap-${lok}`);
   if(rekapEl) rekapEl.outerHTML = jtBuildRekap(lok, conf, conf.hasKacang);
+  saveJT(); saveJTSubs();
   toast('✅ Baris disisipkan');
 }
 
