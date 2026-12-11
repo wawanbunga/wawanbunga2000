@@ -526,6 +526,8 @@ function fbLoadAll() {
     if (d.lemburRateSGHist) lemburRateSGHist = d.lemburRateSGHist;
 
     // Migrasi sekali-jalan: beri ID tetap ke karyawan & ubah kunci absen/lembur lama (nomor urut) ke ID
+    // titik awal untuk simpan gabung (hanya menu yang sudah ada di server)
+    Object.keys(d).forEach(k => { basis[k] = salin(isiMemori(k)); });
     migrasiIdKaryawan(true);
 
     // Setelah load selesai, setup listener realtime & tampilkan app
@@ -621,23 +623,113 @@ function applyRemoteData(path, val) {
   }
   // Re-render halaman aktif jika sudah login
   if (CU && navStack.length) refreshPage();
+  basis[path] = salin(isiMemori(path));
 }
 
 // ── SIMPAN KE FIREBASE (dengan fallback offline) ──────────
+// ── SIMPAN GABUNG: hanya perubahan HP ini yang diterapkan ke data server ──
+const basis = {};   // keadaan terakhir tiap menu di HP ini, untuk mengetahui apa yang diubah
+const salin = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+const kosong = v => v === undefined || v === null || (typeof v === 'object' && Object.values(v).every(kosong));
+function sama(a, b) {
+  if (kosong(a) || kosong(b)) return kosong(a) && kosong(b);
+  if (typeof a !== 'object' || typeof b !== 'object') return a === b;
+  return Object.keys({...a, ...b}).every(k => sama(a[k], b[k]));
+}
+// b = sebelum diubah, m = milik HP ini, t = isi server sekarang
+function gabung(b, m, t) {
+  if (sama(m, b)) return t;
+  if (sama(t, b) || sama(m, t)) return m;
+  // dikosongkan HP lain: anggap wadah kosong agar yang sudah dihapus tidak hidup lagi
+  // (data satu orang yang diubah tetap disimpan utuh)
+  if ((t === undefined || t === null) && m && typeof m === 'object' && m.id === undefined) t = Array.isArray(m) ? [] : {};
+  if (!m || !t || typeof m !== 'object' || typeof t !== 'object') return m;
+  const daftar = v => !v || (Array.isArray(v) && v.every(x => !x || x.id !== undefined));
+  if (Array.isArray(m) && daftar(m) && daftar(t) && daftar(b)) {
+    const peta = a => new Map((a || []).filter(Boolean).map(x => [x.id, x]));
+    const pb = peta(b), pm = peta(m);
+    const hasil = [];
+    peta(t).forEach((x, id) => {
+      if (pm.has(id)) hasil.push(gabung(pb.get(id), pm.get(id), x));
+      else if (!pb.has(id)) hasil.push(x);            // tambahan dari HP lain
+    });
+    let sebelum;
+    m.filter(Boolean).forEach(x => {
+      if (!hasil.some(h => h.id === x.id) && !sama(x, pb.get(x.id)))
+        hasil.splice(hasil.findIndex(h => h.id === sebelum) + 1 || hasil.length, 0, x);
+      sebelum = x.id;
+    });
+    return hasil;
+  }
+  const r = Array.isArray(m) ? [] : {};
+  Object.keys({...t, ...m}).forEach(k => {
+    const v = gabung(b ? b[k] : undefined, m[k], t[k]);
+    if (v !== undefined && v !== null) r[k] = v;
+  });
+  if (Array.isArray(r)) for (let i = 0; i < r.length; i++) if (r[i] === undefined) r[i] = null;
+  return r;
+}
+// Setiap transaksi diberi ID unik supaya tambahan dari dua HP tidak saling menimpa
+function beriId(path, data) {
+  if (!['kasData','penjualanData','obatData','dripData'].includes(path) || !data) return;
+  const daftar = path === 'penjualanData' ? [data] : Object.values(data);
+  daftar.forEach(a => Object.values(a || {}).forEach(x => {
+    if (x && x.id === undefined) x.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }));
+}
+function isiMemori(path) {
+  switch (path) {
+    case 'users': return arrToObj(USERS, 'id');
+    case 'karyawan': return krToObj(karyawan);
+    case 'karyawanSG': return krToObj(karyawanSG);
+    case 'absenData': return absenData;
+    case 'lemburData': return lemburData;
+    case 'kasData': return kasData;
+    case 'panenData': return panenData;
+    case 'obatData': return obatData;
+    case 'dripData': return dripData;
+    case 'bunga': return bunga;
+    case 'penjualanData': return penjualanData;
+    case 'matunData': return matunData;
+    case 'jtData': return jtData;
+    case 'jtSubs': return jtSubs;
+    case 'puvData': return puvData;
+    case 'puvCells': return puvCells;
+    case 'lemburRate': return lemburRate;
+    case 'lemburRateHist': return lemburRateHist;
+    case 'lemburRateSGHist': return lemburRateSGHist;
+    case 'absenDataSG': return absenDataSG;
+    case 'lemburDataSG': return lemburDataSG;
+    case 'lemburRateSG': return lemburRateSG;
+    case 'bedengSetup': return bedengSetup;
+    case 'kalGrid': return kalGrid;
+    case 'kalSections': return kalSections;
+    case 'kalMaxRow': return kalMaxRow;
+  }
+}
+function kirim(path, sebelum, milik) {
+  return db.ref('/' + path)
+    .transaction(server => { const h = gabung(sebelum, milik, server); return h === undefined ? null : h; })
+    .then(r => { if (r && r.committed === false) throw new Error('batal'); });
+}
+
 function fbSave(path, data) {
+  beriId(path, data);
+  const milik = salin(data), sebelum = basis[path];
+  basis[path] = milik;
   // Selalu simpan ke localStorage dulu sebagai backup
   try { localStorage.setItem(LS_PREFIX + path, JSON.stringify(data)); } catch(e){}
 
   if (!db || !isOnline) {
     // Tambahkan ke antrian offline
-    enqueueOffline(path, data);
+    enqueueOffline(path, milik, sebelum);
     updateConnUI('offline');
     return Promise.resolve();
   }
 
   setSyncing(true);
   pendingWrites++;
-  return db.ref('/' + path).set(data)
+  return kirim(path, sebelum, milik)
     .then(() => {
       pendingWrites--;
       if (pendingWrites <= 0) { pendingWrites=0; setSyncing(false); }
@@ -645,19 +737,31 @@ function fbSave(path, data) {
     .catch(e => {
       pendingWrites--;
       if (pendingWrites <= 0) { pendingWrites=0; setSyncing(false); }
-      enqueueOffline(path, data);
+      enqueueOffline(path, milik, sebelum);
       showToastWarn('⚠️ Tersimpan lokal, akan sync saat online');
     });
 }
 
 // ── ANTRIAN OFFLINE ───────────────────────────────────────
-function enqueueOffline(path, data) {
+function enqueueOffline(path, data, sebelum) {
   let q = [];
   try { q = JSON.parse(localStorage.getItem(LS_QUEUE) || '[]'); } catch(e){}
-  // Hapus entri lama untuk path yang sama (pakai data terbaru)
+  // Gabungkan dengan entri lama: data terbaru, titik awal tetap yang paling lama
+  const lama = q.find(x => x.path === path);
+  if (lama) sebelum = lama.base;
   q = q.filter(x => x.path !== path);
-  q.push({ path, data, ts: Date.now() });
+  q.push({ path, data, base: sebelum, ts: Date.now() });
   try { localStorage.setItem(LS_QUEUE, JSON.stringify(q)); } catch(e){}
+}
+
+// Buang dari antrean hanya yang sudah pasti terkirim (atau sudah diganti data lebih baru)
+function dequeueOffline(path, sampai) {
+  try {
+    const q = JSON.parse(localStorage.getItem(LS_QUEUE) || '[]');
+    const sisa = q.filter(x => !(x.path === path && x.ts <= sampai));
+    if (sisa.length) localStorage.setItem(LS_QUEUE, JSON.stringify(sisa));
+    else localStorage.removeItem(LS_QUEUE);
+  } catch(e){}
 }
 
 function flushOfflineQueue() {
@@ -668,15 +772,14 @@ function flushOfflineQueue() {
   setSyncing(true);
   showToastWarn('🔄 Sinkronisasi data offline...');
   const writes = q.map(item =>
-    db.ref('/' + item.path).set(item.data).catch(e => console.warn('flush err', item.path, e))
+    kirim(item.path, item.base, item.data)
+      .then(() => { dequeueOffline(item.path, item.ts); return true; })
+      .catch(e => { console.warn('flush err', item.path, e); return false; })
   );
-  Promise.all(writes).then(() => {
-    localStorage.removeItem(LS_QUEUE);
+  Promise.all(writes).then(hasil => {
     setSyncing(false);
-    toast('✅ Data offline berhasil disinkronkan!');
-  }).catch(() => {
-    setSyncing(false);
-    showToastWarn('⚠️ Sebagian data belum tersinkron');
+    if (hasil.every(Boolean)) toast('✅ Data offline berhasil disinkronkan!');
+    else showToastWarn('⚠️ Sebagian data belum terkirim, akan dicoba lagi');
   });
 }
 
@@ -4147,7 +4250,7 @@ function saveMO(){
     const row={tgl:document.getElementById('kas-tgl').value,ket:document.getElementById('kas-ket').value,masuk:parseFloat(document.getElementById('kas-masuk').value)||0,keluar:parseFloat(document.getElementById('kas-keluar').value)||0};
     // Firebase tidak menyimpan daftar kosong, jadi buku kas yang belum ada isinya dibuat dulu
     kasData[mc.kas]=Object.values(kasData[mc.kas]||{});
-    if(mc.idx>=0){kasData[mc.kas][mc.idx]=row;}else{kasData[mc.kas].push(row);}
+    if(mc.idx>=0){row.id=kasData[mc.kas][mc.idx]?.id;if(!row.id)delete row.id;kasData[mc.kas][mc.idx]=row;}else{kasData[mc.kas].push(row);}
     hideMO();renderKas(mc.kas);saveKas();toast(mc.idx>=0?'✅ Transaksi diperbarui':'✅ Transaksi disimpan');
   } else if(mc.type==='obat'||mc.type==='obat-edit'){
     const row={
@@ -4164,7 +4267,7 @@ function saveMO(){
       gunturDosis:document.getElementById('ob-gunturDosis').value,
     };
     obatData[mc.t]=Object.values(obatData[mc.t]||{});
-    if(mc.type==='obat-edit'){obatData[mc.t][mc.idx]=row;}else{obatData[mc.t].push(row);}
+    if(mc.type==='obat-edit'){row.id=obatData[mc.t][mc.idx]?.id;if(!row.id)delete row.id;obatData[mc.t][mc.idx]=row;}else{obatData[mc.t].push(row);}
     hideMO();renderObat(mc.t);saveObat();toast(mc.type==='obat-edit'?'✅ Obat diperbarui':'✅ Obat disimpan');
   } else if(mc.type==='drip'||mc.type==='drip-edit'){
     const row={
@@ -4179,7 +4282,7 @@ function saveMO(){
       cuci:document.getElementById('dr-cuci').checked
     };
     dripData[mc.t]=Object.values(dripData[mc.t]||{});
-    if(mc.type==='drip-edit'){dripData[mc.t][mc.idx]=row;}else{dripData[mc.t].push(row);}
+    if(mc.type==='drip-edit'){row.id=dripData[mc.t][mc.idx]?.id;if(!row.id)delete row.id;dripData[mc.t][mc.idx]=row;}else{dripData[mc.t].push(row);}
     hideMO();renderDrip(mc.t);saveDrip();toast(mc.type==='drip-edit'?'✅ Drip diperbarui':'✅ Drip disimpan');
   } else if(mc.type==='jual'){
     const row={
@@ -4189,7 +4292,7 @@ function saveMO(){
       jumlah:parseFloat(document.getElementById('jl-jumlah').value)||0,
       harga:parseFloat(document.getElementById('jl-harga').value)||0,
     };
-    if(mc.idx>=0){penjualanData[mc.idx]=row;}else{penjualanData.push(row);}
+    if(mc.idx>=0){row.id=penjualanData[mc.idx]?.id;if(!row.id)delete row.id;penjualanData[mc.idx]=row;}else{penjualanData.push(row);}
     hideMO();renderPenjualan();savePenjualan();toast(mc.idx>=0?'✅ Penjualan diperbarui':'✅ Penjualan disimpan');
   } else if(mc.type==='matun'){
     const tglVal = document.getElementById('mt-tgl').value;
@@ -5135,7 +5238,7 @@ jtData[2] = {
 jtSubs[2] = { A:[13,25,41,68], B:[10,22,38,65] };
 
 let jtNextId = 198;
-function jtNewId(){ return jtNextId++; }
+function jtNewId(){ return Date.now()*1000 + Math.floor(Math.random()*1000); }   // unik antar HP
 
 // Pastikan SEMUA blok di semua lokasi (kecuali Kalibanger yang pakai grid terpisah)
 // selalu punya minimal 1 baris kosong siap-isi — supaya semua blok kelihatan sama
@@ -6641,7 +6744,7 @@ const PUV_SEED = buildPUVSeed();
 let puvData = PUV_SEED.data;
 let puvCells = PUV_SEED.cells;
 let puvNextId = PUV_SEED.nextId;
-function puvNewId(){ return puvNextId++; }
+function puvNewId(){ return Date.now()*1000 + Math.floor(Math.random()*1000); }   // unik antar HP
 
 // Gabung data dari Firebase dengan seed bawaan PER LOKASI.
 // Kalau suatu lokasi (mis. Sawah Gondang) belum ada / kosong di data tersimpan,
