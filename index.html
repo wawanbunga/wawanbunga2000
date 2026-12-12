@@ -491,7 +491,7 @@ function fbLoadAll() {
     if (d.dripData) dripData = d.dripData;
 
     // Bunga
-    if (d.bunga && Array.isArray(d.bunga)) bunga = d.bunga;
+    if (d.bunga) bukaBunga(d.bunga);
 
     // Penjualan
     if (d.penjualanData) penjualanData = Array.isArray(d.penjualanData)
@@ -501,14 +501,15 @@ function fbLoadAll() {
     if (d.matunData) matunData = d.matunData;
 
     // Jumlah Tanaman
-    if (d.jtData)  jtData  = d.jtData;
     if (d.jtSubs)  jtSubs  = d.jtSubs;
+    if (d.jtData)  bukaJT(d.jtData);
     jtNormalizeEmptyBlocks(); // pastikan semua blok (bukan cuma Blok A) tampil 1 baris kosong siap-isi
 
     // Jumlah Tanaman — Kalibanger (grid spreadsheet tersinkron)
     if (d.kalGrid)     kalGrid     = d.kalGrid;
     if (d.kalSections) kalSections = d.kalSections;
     if (d.kalMaxRow)   kalMaxRow   = d.kalMaxRow;
+    if (d.kalRows)     bukaKal(d.kalRows);
 
     // Plastik UV (digabung per-lokasi, bukan ditimpa total, supaya lokasi baru
     // seperti Sawah Gondang tidak hilang kalau data lama di Firebase belum punya lokasi itu)
@@ -578,7 +579,7 @@ function fbSetupListeners() {
     'panenData','obatData','dripData','bunga','penjualanData',
     'matunData','jtData','jtSubs','puvData','puvCells','lemburRate','lemburRateHist','lemburRateSGHist',
     'karyawanSG','absenDataSG','lemburDataSG','lemburRateSG','bedengSetup',
-    'kalGrid','kalSections','kalMaxRow'
+    'kalRows'
   ];
   paths.forEach(path => {
     db.ref('/' + path).on('value', snap => {
@@ -602,11 +603,12 @@ function applyRemoteData(path, val) {
     case 'panenData':       panenData     = val; break;
     case 'obatData':        obatData      = val; break;
     case 'dripData':        dripData      = val; break;
-    case 'bunga':           bunga         = Array.isArray(val) ? val : Object.values(val); break;
+    case 'bunga':           bukaBunga(val); break;
+    case 'kalRows':         bukaKal(val); break;
     case 'penjualanData':   penjualanData = Array.isArray(val) ? val : Object.values(val); break;
     case 'matunData':       matunData     = val; break;
-    case 'jtData':          jtData        = val; break;
-    case 'jtSubs':          jtSubs        = val; break;
+    case 'jtData':          bukaJT(val); break;
+    case 'jtSubs':          break;   // kini ikut tersimpan di jtData
     case 'kalGrid':         kalGrid       = val; break;
     case 'kalSections':     kalSections   = val; break;
     case 'kalMaxRow':       kalMaxRow     = val; break;
@@ -627,6 +629,95 @@ function applyRemoteData(path, val) {
 }
 
 // ── SIMPAN KE FIREBASE (dengan fallback offline) ──────────
+// ── ID TETAP untuk bunga, baris grid Kalibanger, kolom tanggal Plastik UV ──
+const idBaru = h => h + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+let bungaIds = [], kalRowIds = [];
+function idBunga() { bunga.forEach((_, i) => { if (!bungaIds[i]) bungaIds[i] = String(i); }); return bungaIds; }
+function paketBunga() { idBunga(); return bunga.map((nama, i) => ({ id: bungaIds[i], nama })); }
+function bukaBunga(val) {
+  const a = Object.values(val).filter(Boolean);
+  bunga = a.map(x => typeof x === 'string' ? x : x.nama);
+  bungaIds = a.map((x, i) => x.id || String(i));
+}
+function idKal() { for (let i = 0; i < kalMaxRow; i++) if (!kalRowIds[i]) kalRowIds[i] = 'r' + i; return kalRowIds; }
+function paketKal() {
+  idKal();
+  return { rows: Array.from({length: kalMaxRow}, (_, i) => ({
+    id: kalRowIds[i], A: kalGrid.A[i] || null, B: kalGrid.B[i] || null, C: kalGrid.C[i] || null,
+    sub: kalSections.includes(i + 1) || null })) };
+}
+function bukaKal(val) {
+  const rows = Object.values((val && val.rows) || {}).filter(Boolean);
+  if (!rows.length) return;
+  kalRowIds = rows.map(r => r.id);
+  kalGrid = { A: rows.map(r => r.A || null), B: rows.map(r => r.B || null), C: rows.map(r => r.C || null) };
+  kalSections = rows.map((r, i) => r.sub ? i + 1 : 0).filter(Boolean);
+  kalMaxRow = rows.length;
+}
+// ID kolom tanggal; isian tiap baris disimpan menurut ID kolom, bukan urutannya
+function puvIds(lok) {
+  const d = puvData[lok];
+  if (!d) return [];
+  d.colIds = d.colIds || [];
+  d.cols.forEach((_, i) => { if (!d.colIds[i]) d.colIds[i] = 'c' + i; });
+  // ubah kunci angka lama (0,1,..) jadi 'c0','c1'; objeknya dipertahankan, hanya isinya dirapikan
+  if (!puvCells[lok] || Array.isArray(puvCells[lok])) puvCells[lok] = Object.assign({}, puvCells[lok]);
+  Object.keys(puvCells[lok]).forEach(baris => {
+    let sel = puvCells[lok][baris];
+    if (!sel) { delete puvCells[lok][baris]; return; }
+    if (Array.isArray(sel)) sel = puvCells[lok][baris] = Object.assign({}, sel);
+    Object.keys(sel).forEach(k => {
+      if (/^\d+$/.test(k)) { if (sel[k] !== null) sel['c' + k] = sel[k]; delete sel[k]; }
+      else if (sel[k] === null) delete sel[k];
+    });
+  });
+  return d.colIds;
+}
+function paketPUV() {
+  const hasil = {};
+  [1,2,3,4].forEach(lok => {
+    if (!puvData[lok]) return;
+    const ids = puvIds(lok);
+    hasil[lok] = { rows: puvData[lok].rows, cols: puvData[lok].cols.map((tgl, i) => ({ id: ids[i], tgl: tgl || '' })) };
+  });
+  return hasil;
+}
+// Subtotal Jumlah Tanaman disimpan sebagai tanda pada barisnya (sub:true = subtotal tepat setelah baris ini),
+// jadi ikut bergeser bersama baris dan bisa digabung antar HP. Di memori tetap berupa posisi (jtSubs).
+function paketJT() {
+  const hasil = {};
+  Object.entries(jtData).forEach(([lok, blok]) => {
+    hasil[lok] = {};
+    Object.entries(blok || {}).forEach(([blk, rows]) => {
+      const subs = (jtSubs[lok] && jtSubs[lok][blk]) || [];
+      hasil[lok][blk] = Object.values(rows || {}).map((r, i) => ({ ...r, sub: subs.includes(i + 1) }));
+    });
+  });
+  return hasil;
+}
+function bukaJT(val) {
+  jtData = val;
+  Object.entries(jtData).forEach(([lok, blok]) => {
+    Object.entries(blok || {}).forEach(([blk, rows]) => {
+      const arr = Object.values(rows || {});
+      jtData[lok][blk] = arr;
+      if (!arr.some(r => r && r.sub !== undefined)) return;          // data lama tanpa tanda: pakai jtSubs yang ada
+      if (!jtSubs[lok]) jtSubs[lok] = {};
+      jtSubs[lok][blk] = arr.map((r, i) => r && r.sub ? i + 1 : 0).filter(Boolean);
+      arr.forEach(r => { if (r) delete r.sub; });
+    });
+  });
+}
+
+// Popup edit mengingat ID transaksi, bukan nomor barisnya
+function daftarEdit(mc) {
+  if (mc.type === 'kas') return kasData[mc.kas];
+  if (mc.type === 'jual') return penjualanData;
+  if (mc.type === 'obat-edit') return obatData[mc.t];
+  if (mc.type === 'drip-edit') return dripData[mc.t];
+}
+function ingatId(daftar, i) { const x = daftar && daftar[i]; if (x && x.id) moCtx.rowId = x.id; }
+
 // ── SIMPAN GABUNG: hanya perubahan HP ini yang diterapkan ke data server ──
 const basis = {};   // keadaan terakhir tiap menu di HP ini, untuk mengetahui apa yang diubah
 const salin = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
@@ -656,12 +747,15 @@ function gabung(b, m, t) {
     let sebelum;
     m.filter(Boolean).forEach(x => {
       if (!hasil.some(h => h.id === x.id) && !sama(x, pb.get(x.id)))
-        hasil.splice(hasil.findIndex(h => h.id === sebelum) + 1 || hasil.length, 0, x);
+      {
+        const k = sebelum === undefined ? -1 : hasil.findIndex(h => h.id === sebelum);
+        hasil.splice(sebelum === undefined ? 0 : (k < 0 ? hasil.length : k + 1), 0, x);   // sisip setelah baris sebelumnya
+      }
       sebelum = x.id;
     });
     return hasil;
   }
-  const r = Array.isArray(m) ? [] : {};
+  const r = Array.isArray(m) && (!t || Array.isArray(t)) ? [] : {};
   Object.keys({...t, ...m}).forEach(k => {
     const v = gabung(b ? b[k] : undefined, m[k], t[k]);
     if (v !== undefined && v !== null) r[k] = v;
@@ -688,13 +782,13 @@ function isiMemori(path) {
     case 'panenData': return panenData;
     case 'obatData': return obatData;
     case 'dripData': return dripData;
-    case 'bunga': return bunga;
+    case 'bunga': return paketBunga();
     case 'penjualanData': return penjualanData;
     case 'matunData': return matunData;
-    case 'jtData': return jtData;
+    case 'jtData': return paketJT();
     case 'jtSubs': return jtSubs;
-    case 'puvData': return puvData;
-    case 'puvCells': return puvCells;
+    case 'puvData': return paketPUV();
+    case 'puvCells': [1,2,3,4].forEach(puvIds); return puvCells;
     case 'lemburRate': return lemburRate;
     case 'lemburRateHist': return lemburRateHist;
     case 'lemburRateSGHist': return lemburRateSGHist;
@@ -705,6 +799,7 @@ function isiMemori(path) {
     case 'kalGrid': return kalGrid;
     case 'kalSections': return kalSections;
     case 'kalMaxRow': return kalMaxRow;
+    case 'kalRows': return paketKal();
   }
 }
 function kirim(path, sebelum, milik) {
@@ -791,7 +886,7 @@ function loadFromLocalStorage() {
     'matunData','jtData','jtSubs','puvData','puvCells',
     'karyawanSG','absenDataSG','lemburDataSG','lemburRateSG','bedengSetup',
     'lemburRate','lemburRateHist','lemburRateSGHist',
-    'kalGrid','kalSections','kalMaxRow'
+    'kalGrid','kalSections','kalMaxRow','kalRows'
   ];
   keys.forEach(k => {
     try {
@@ -836,12 +931,12 @@ function saveKas()         { return fbSave('kasData',       kasData); }
 function savePanen()       { return fbSave('panenData',     panenData); }
 function saveObat()        { return fbSave('obatData',      obatData); }
 function saveDrip()        { return fbSave('dripData',      dripData); }
-function saveBunga()       { return fbSave('bunga',         bunga); }
+function saveBunga()       { return fbSave('bunga',         paketBunga()); }
 function savePenjualan()   { return fbSave('penjualanData', penjualanData); }
 function saveMatun()       { return fbSave('matunData',     matunData); }
-function saveJT()          { return fbSave('jtData',        jtData); }
-function saveJTSubs()      { return fbSave('jtSubs',        jtSubs); }
-function savePUV()         { fbSave('puvData',puvData); fbSave('puvCells',puvCells); }
+function saveJT()          { return fbSave('jtData',        paketJT()); }
+function saveJTSubs()      { return saveJT(); }   // subtotal ikut di jtData
+function savePUV()         { fbSave('puvData',paketPUV()); fbSave('puvCells',puvCells); }
 function saveKaryawanSG()   { return fbSave('karyawanSG',   krToObj(karyawanSG)); }
 function saveAbsenSG()      { return fbSave('absenDataSG',  absenDataSG); }
 function saveLemburSG()     { return fbSave('lemburDataSG', lemburDataSG); }
@@ -3221,9 +3316,9 @@ function renderPanen(t){
   let wB=bunga.map(()=>0),wTot=0,wRk=0,wStart=0;
   days.forEach(({d,day},di)=>{
     const we=day===0||day===6;let tot=0;if(!wStart)wStart=d;
-    const hasDat=bunga.some((_,bi)=>panenData[t][`P-${currentMonth}-${t}-${d}-${bi}`])||panenData[t][`P-${currentMonth}-${t}-${d}-rusak`];
+    const hasDat=bunga.some((_,bi)=>panenData[t][`P-${currentMonth}-${t}-${d}-${idBunga()[bi]}`])||panenData[t][`P-${currentMonth}-${t}-${d}-rusak`];
     html+=`<tr style="cursor:pointer" onclick="openPanenMO(${t},${d})"><td class="td-sticky" style="${we?'background:#fdf8f5;':''}font-weight:600;white-space:nowrap">${d} <span style="font-size:9px;color:var(--tl);font-weight:500">${dayN[day]}</span></td>`;
-    bunga.forEach((_,bi)=>{const v=parseInt(panenData[t][`P-${currentMonth}-${t}-${d}-${bi}`]||0);tot+=v;wB[bi]+=v;html+=`<td style="${v?'color:var(--or)':''}">${fmtN(v)}</td>`;});
+    bunga.forEach((_,bi)=>{const v=parseInt(panenData[t][`P-${currentMonth}-${t}-${d}-${idBunga()[bi]}`]||0);tot+=v;wB[bi]+=v;html+=`<td style="${v?'color:var(--or)':''}">${fmtN(v)}</td>`;});
     const rk=parseInt(panenData[t][`P-${currentMonth}-${t}-${d}-rusak`]||0);
     html+=`<td style="font-weight:700;color:var(--or)">${fmtN(tot)}</td><td style="${rk?'color:#c0392b':''}">${fmtN(rk)}</td></tr>`;
     wTot+=tot;wRk+=rk;
@@ -3250,20 +3345,20 @@ function openPanenMO(t,d){
     <input class="fi2" type="date" id="pn-tgl" min="${minDate}" max="${maxDate}" value="${defDate}" onchange="moCtx.d=parseInt(this.value.split('-')[2]);refreshPanenFields(${t})">
   </div>
   <div id="panen-fields">`;
-  bunga.forEach((b,bi)=>{const k=`P-${currentMonth}-${t}-${selD}-${bi}`;bhtml+=`<div class="fg2"><label>${b}</label><div style="display:flex;gap:6px;align-items:center"><input class="fi2" type="number" id="pn-b-${bi}" value="${panenData[t][k]||''}" placeholder="0" style="flex:1"><button class="bsm bsm-r" style="flex-shrink:0" onclick="hapusPanen(${t},${bi})" title="Hapus"><i class="ti ti-trash" aria-hidden="true"></i></button></div></div>`;});
+  bunga.forEach((b,bi)=>{const k=`P-${currentMonth}-${t}-${selD}-${idBunga()[bi]}`;bhtml+=`<div class="fg2"><label>${b}</label><div style="display:flex;gap:6px;align-items:center"><input class="fi2" type="number" id="pn-b-${bi}" value="${panenData[t][k]||''}" placeholder="0" style="flex:1"><button class="bsm bsm-r" style="flex-shrink:0" onclick="hapusPanen(${t},${bi})" title="Hapus"><i class="ti ti-trash" aria-hidden="true"></i></button></div></div>`;});
   bhtml+=`<div class="fg2"><label>Bunga Rusak</label><div style="display:flex;gap:6px;align-items:center"><input class="fi2" type="number" id="pn-rusak" value="${panenData[t][`P-${currentMonth}-${t}-${selD}-rusak`]||''}" placeholder="0" style="flex:1"><button class="bsm bsm-r" style="flex-shrink:0" onclick="hapusPanenRusak(${t})" title="Hapus"><i class="ti ti-trash" aria-hidden="true"></i></button></div></div>`;
   bhtml+=`</div>`;
   document.getElementById('mo-body').innerHTML=bhtml;showMO();
 }
 function refreshPanenFields(t){
   const d=moCtx.d;
-  bunga.forEach((b,bi)=>{const el=document.getElementById('pn-b-'+bi);if(el)el.value=panenData[t][`P-${currentMonth}-${t}-${d}-${bi}`]||'';});
+  bunga.forEach((b,bi)=>{const el=document.getElementById('pn-b-'+bi);if(el)el.value=panenData[t][`P-${currentMonth}-${t}-${d}-${idBunga()[bi]}`]||'';});
   const er=document.getElementById('pn-rusak');if(er)er.value=panenData[t][`P-${currentMonth}-${t}-${d}-rusak`]||'';
 }
 function hapusPanen(t,bi){
   if(!canEditLoc(t)){toast('🔒 Anda hanya punya akses lihat di sini');return;}
   const d=moCtx.d;
-  delete panenData[t][`P-${currentMonth}-${t}-${d}-${bi}`];
+  delete panenData[t][`P-${currentMonth}-${t}-${d}-${idBunga()[bi]}`];
   const el=document.getElementById('pn-b-'+bi);if(el)el.value='';
   savePanen();
   toast('🗑️ Data dihapus');
@@ -3307,23 +3402,14 @@ function openEditBunga(i){
   showMO();
 }
 function delBunga(i){
-  // data panen menempel pada urutan bunga: P-tahun-bulan-lokasi-tanggal-urutan
-  const pola=/^(P-\d{4}-\d{2}-\d+-\d+-)(\d+)$/;
+  const id=idBunga()[i];
+  const milik=k=>/^P-\d{4}-\d{2}-\d+-\d+-/.test(k)&&k.split('-').slice(5).join('-')===id;
   let isi=0;
-  Object.values(panenData).forEach(o=>Object.entries(o||{}).forEach(([k,v])=>{const m=k.match(pola); if(m&&+m[2]===i&&v) isi++;}));
+  Object.values(panenData).forEach(o=>Object.entries(o||{}).forEach(([k,v])=>{if(v&&milik(k)) isi++;}));
   const info=isi?`\n\n${isi} catatan panen bunga ini di SEMUA bulan ikut terhapus.`:'';
   if(!confirm('Hapus '+bunga[i]+'?'+info))return;
-  Object.values(panenData).forEach(o=>{
-    if(!o) return;
-    const baru={};
-    Object.keys(o).forEach(k=>{
-      const m=k.match(pola); if(!m||+m[2]<i) return;
-      if(+m[2]>i) baru[m[1]+(+m[2]-1)]=o[k];
-      delete o[k];
-    });
-    Object.assign(o,baru);
-  });
-  bunga.splice(i,1);
+  Object.values(panenData).forEach(o=>Object.keys(o||{}).forEach(k=>{if(milik(k)) delete o[k];}));
+  bunga.splice(i,1); bungaIds.splice(i,1);
   savePanen(); saveBunga();
   renderJenisBunga();toast('Bunga dihapus');
 }
@@ -3352,7 +3438,7 @@ function renderPanenRekap(){
   days.forEach(({d,day},di)=>{
     const we=day===0||day===6;
     if(!wStart)wStart=d;
-    const bTot=bunga.map((_,bi)=>[1,2,3].reduce((s,t)=>s+parseInt(panenData[t]&&panenData[t][`P-${currentMonth}-${t}-${d}-${bi}`]||0),0));
+    const bTot=bunga.map((_,bi)=>[1,2,3].reduce((s,t)=>s+parseInt(panenData[t]&&panenData[t][`P-${currentMonth}-${t}-${d}-${idBunga()[bi]}`]||0),0));
     const rowTot=bTot.reduce((a,b)=>a+b,0);
     bTot.forEach((v,i)=>{grandB[i]+=v;wB[i]+=v;});grandTot+=rowTot;wTot+=rowTot;
     const rusakT=[1,2,3].map(t=>parseInt(panenData[t]&&panenData[t][`P-${currentMonth}-${t}-${d}-rusak`]||0));
@@ -3382,10 +3468,10 @@ function renderPanenRekap(){
 // Menu titik tiga di tabel Kas
 function tutupKasMenu(){ const m=document.getElementById('kas-menu'); if(m) m.remove(); }
 function kasMenu(e,tp,ai){
-  barisMenu(e, ()=>openKasMO(tp,ai), ()=>{ kasData[tp].splice(ai,1); saveKas(); renderKas(tp); });
+  barisMenu(e, ()=>{ openKasMO(tp,ai); ingatId(kasData[tp],ai); }, ()=>{ kasData[tp].splice(ai,1); saveKas(); renderKas(tp); });
 }
 function jualMenu(e,ai){
-  barisMenu(e, ()=>openPenjualanMO(ai), ()=>{ penjualanData.splice(ai,1); savePenjualan(); renderPenjualan(); });
+  barisMenu(e, ()=>{ openPenjualanMO(ai); ingatId(penjualanData,ai); }, ()=>{ penjualanData.splice(ai,1); savePenjualan(); renderPenjualan(); });
 }
 function barisMenu(e,edit,hapus){
   e.stopPropagation();
@@ -3499,10 +3585,10 @@ function tabelRingkas(judul, rows, sel, menu){
   return h+`</tbody></table></div>`;
 }
 function obatMenu(e,t,i){
-  barisMenu(e, ()=>editObatMO(t,i), ()=>{ obatData[t].splice(i,1); saveObat(); renderObat(t); });
+  barisMenu(e, ()=>{ editObatMO(t,i); ingatId(obatData[t],i); }, ()=>{ obatData[t].splice(i,1); saveObat(); renderObat(t); });
 }
 function dripMenu(e,t,i){
-  barisMenu(e, ()=>editDripMO(t,i), ()=>{ dripData[t].splice(i,1); saveDrip(); renderDrip(t); });
+  barisMenu(e, ()=>{ editDripMO(t,i); ingatId(dripData[t],i); }, ()=>{ dripData[t].splice(i,1); saveDrip(); renderDrip(t); });
 }
 
 function renderObat(t){
@@ -4161,6 +4247,11 @@ function closeMO(e){if(e.target===document.getElementById('MO'))hideMO();}
 function saveMO(){
   if(!canEditHalamanIni()){ hideMO(); toast('🔒 Anda hanya punya akses lihat di sini'); return; }
   const mc=moCtx;
+  if(mc.rowId){
+    const i=Object.values(daftarEdit(mc)||{}).findIndex(x=>x&&x.id===mc.rowId);
+    if(i<0){ hideMO(); toast('⚠️ Transaksi ini sudah dihapus di HP lain, tidak disimpan'); return; }
+    mc.idx=i;
+  }
   if(mc.type==='kr-stop'){ krSimpanStop(); return; }
   if(mc.type==='kr-form'){ krSimpanForm(); return; }
   // ── Validasi format jam: 8:00 atau 8 ──
@@ -4237,12 +4328,12 @@ function saveMO(){
     const d=tglVal?parseInt(tglVal.split('-')[2]):moCtx.d;
     if(!d){toast('❌ Pilih tanggal dulu');return;}
     moCtx.d=d;
-    bunga.forEach((_,bi)=>{const el=document.getElementById('pn-b-'+bi);if(el)panenData[mc.t][`P-${currentMonth}-${mc.t}-${d}-${bi}`]=el.value;});
+    bunga.forEach((_,bi)=>{const el=document.getElementById('pn-b-'+bi);if(el)panenData[mc.t][`P-${currentMonth}-${mc.t}-${d}-${idBunga()[bi]}`]=el.value;});
     const er=document.getElementById('pn-rusak');if(er)panenData[mc.t][`P-${currentMonth}-${mc.t}-${d}-rusak`]=er.value;
     hideMO();renderPanen(mc.t);savePanen();toast('✅ Panen disimpan');
   } else if(mc.type==='bunga-add'){
     const nm=document.getElementById('bn-nm').value.trim();if(!nm){toast('❌ Nama wajib diisi');return;}
-    bunga.push(nm);hideMO();renderJenisBunga();saveBunga();toast('✅ Bunga ditambahkan');
+    idBunga();bunga.push(nm);bungaIds[bunga.length-1]=idBaru('b');hideMO();renderJenisBunga();saveBunga();toast('✅ Bunga ditambahkan');
   } else if(mc.type==='bunga-edit'){
     const nm=document.getElementById('bn-nm').value.trim();if(!nm){toast('❌ Nama wajib diisi');return;}
     bunga[mc.i]=nm;hideMO();renderJenisBunga();saveBunga();toast('✅ Bunga diperbarui');
@@ -4749,7 +4840,7 @@ function printPanen() {
   let wB=bunga.map(()=>0),wTot=0,wR=[0,0,0],wStart=0;
   days.forEach(({d,day},di)=>{
     if(!wStart)wStart=d;
-    const bTot=bunga.map((_,bi)=>[1,2,3].reduce((s,t)=>s+parseInt(panenData[t]&&panenData[t][`P-${currentMonth}-${t}-${d}-${bi}`]||0),0));
+    const bTot=bunga.map((_,bi)=>[1,2,3].reduce((s,t)=>s+parseInt(panenData[t]&&panenData[t][`P-${currentMonth}-${t}-${d}-${idBunga()[bi]}`]||0),0));
     const rowTot=bTot.reduce((a,b)=>a+b,0);
     bTot.forEach((v,i)=>{grandB[i]+=v;wB[i]+=v;}); grandTot+=rowTot; wTot+=rowTot;
     const rusakT=[1,2,3].map(t=>parseInt(panenData[t]&&panenData[t][`P-${currentMonth}-${t}-${d}-rusak`]||0));
@@ -4786,7 +4877,7 @@ function printPanen() {
     let wB=bunga.map(()=>0),wT=0,wRk=0,wStart=0;
     days.forEach(({d,day},di)=>{
       if(!wStart)wStart=d;
-      const bV=bunga.map((_,bi)=>parseInt(panenData[t]&&panenData[t][`P-${currentMonth}-${t}-${d}-${bi}`]||0));
+      const bV=bunga.map((_,bi)=>parseInt(panenData[t]&&panenData[t][`P-${currentMonth}-${t}-${d}-${idBunga()[bi]}`]||0));
       const rowT=bV.reduce((a,b)=>a+b,0);
       const rk=parseInt(panenData[t]&&panenData[t][`P-${currentMonth}-${t}-${d}-rusak`]||0);
       bV.forEach((v,i)=>wB[i]+=v); wT+=rowT; wRk+=rk;
@@ -6285,6 +6376,8 @@ function jtKalSetCell(blk, idx, field, val) {
 
 function jtKalAddRow() {
   if(!canEditLoc(1)){toast('🔒 Anda hanya punya akses lihat di sini');return;}
+  idKal();
+  kalRowIds[kalMaxRow]=idBaru('r');
   kalMaxRow++;
   kalEnsureLen();
   kalRefreshTable();
@@ -6309,6 +6402,8 @@ function jtKalSisipBaris(rn, mode) {
   kalEnsureLen();
   const R = mode === 'above' ? rn : rn + 1; // posisi 1-based baris baru
   const insertPos = R - 1; // index 0-based
+  idKal();
+  kalRowIds.splice(insertPos, 0, idBaru('r'));
   ['A','B','C'].forEach(blk => kalGrid[blk].splice(insertPos, 0, null));
   kalMaxRow++;
   kalSections = kalSections.map(s => s >= R ? s + 1 : s);
@@ -6323,6 +6418,8 @@ function jtKalHapusBaris(rn) {
   if(!canEditLoc(1)){toast('🔒 Anda hanya punya akses lihat di sini');return;}
   if (kalMaxRow <= 1) { toast('⚠️ Minimal harus ada 1 baris'); return; }
   const idx0 = rn - 1;
+  idKal();
+  kalRowIds.splice(idx0, 1);
   ['A','B','C'].forEach(blk => kalGrid[blk].splice(idx0, 1));
   kalMaxRow--;
   kalSections = [...new Set(kalSections.map(s => s >= rn ? s - 1 : s).filter(s => s > 0))].sort((a,b)=>a-b);
@@ -6410,9 +6507,7 @@ function jtKalBuildRekap() {
 
 let kalSaveTimer = null;
 function saveKalGrid() {
-  fbSave('kalGrid', kalGrid);
-  fbSave('kalSections', kalSections);
-  fbSave('kalMaxRow', kalMaxRow);
+  fbSave('kalRows', paketKal());
 }
 
 function jtKalPrint() {
@@ -6756,7 +6851,8 @@ function normalizePUVLoc(loc) {
   if (!loc) return null;
   return {
     rows: Array.isArray(loc.rows) ? loc.rows : [],
-    cols: Array.isArray(loc.cols) ? loc.cols : []
+    cols: Object.values(loc.cols || {}).map(c => c && typeof c === 'object' ? c.tgl || '' : c || ''),
+    colIds: Object.values(loc.cols || {}).map((c, i) => (c && c.id) || 'c' + i)
   };
 }
 function mergePUVData(remote) {
@@ -6828,6 +6924,7 @@ function renderPlastikUV(lok) {
   // ── Baris tabel: Rumah di-merge (rowspan), SATU tombol menu "⋮" per rumah ──
   let bodyHtml = '';
   const rumahRows = d.rows.filter(r => r.type === 'rumah');
+  const idsKol = puvIds(lok);
   rumahRows.forEach((rumah, ri) => {
     const subs = d.rows.filter(r => r.type === 'sub' && r.rumahId === rumah.id);
     const rowBg = ri % 2 === 0 ? '' : 'background:#fdf8f5';
@@ -6842,7 +6939,7 @@ function renderPlastikUV(lok) {
         </td>`;
       }
       const dateCells = d.cols.map((col, ci) => {
-        const val = (puvCells[lok][sub.id] && puvCells[lok][sub.id][ci]) || '';
+        const val = (puvCells[lok][sub.id] && puvCells[lok][sub.id][idsKol[ci]]) || '';
         return `<td class="puv-cell-date"><input type="date" value="${val}" onchange="puvSetCell(${lok},'${sub.id}',${ci},this.value)"></td>`;
       }).join('');
       bodyHtml += `<td class="puv-cell-sub">${sub.label}</td>${dateCells}</tr>`;
@@ -6967,7 +7064,9 @@ function puvHapusSub(lok, subId) {
 
 function puvTambahKolom(lok) {
   if(!canEditLoc(lok)){toast('🔒 Anda hanya punya akses lihat di sini');return;}
+  puvIds(lok);
   puvData[lok].cols.push('');
+  puvData[lok].colIds.push(idBaru('c'));
   renderPlastikUV(lok);
   savePUV();
   toast('✅ Kolom tanggal ditambahkan');
@@ -6975,17 +7074,10 @@ function puvTambahKolom(lok) {
 
 function puvHapusKolom(lok, ci) {
   if(!canEditLoc(lok)){toast('🔒 Anda hanya punya akses lihat di sini');return;}
+  const id = puvIds(lok)[ci];
   puvData[lok].cols.splice(ci,1);
-  Object.values(puvCells[lok]).forEach(rowCells => {
-    const newCells = {};
-    Object.entries(rowCells).forEach(([k,v]) => {
-      const ki = parseInt(k);
-      if(ki < ci) newCells[ki] = v;
-      else if(ki > ci) newCells[ki-1] = v;
-    });
-    Object.keys(rowCells).forEach(k => delete rowCells[k]);
-    Object.assign(rowCells, newCells);
-  });
+  puvData[lok].colIds.splice(ci,1);
+  Object.values(puvCells[lok]).forEach(sel => { delete sel[id]; });
   renderPlastikUV(lok);
   savePUV();
   toast('🗑️ Kolom dihapus');
@@ -6996,7 +7088,9 @@ let puvSaveTimer = null;
 function puvSetCell(lok, subId, ci, val) {
   const sId = parseInt(subId);
   if(!puvCells[lok][sId]) puvCells[lok][sId]={};
-  puvCells[lok][sId][ci] = val;
+  const kolom = puvIds(lok)[ci];
+  if(!puvCells[lok][sId]) puvCells[lok][sId]={};
+  puvCells[lok][sId][kolom] = val;
   if(val && !puvData[lok].cols[ci]) {
     puvData[lok].cols[ci] = val;
     renderPlastikUV(lok);
