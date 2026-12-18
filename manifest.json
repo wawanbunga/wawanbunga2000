@@ -1,5 +1,6 @@
 {
   "name": "Wawan Flower",
+  "id": "/",
   "short_name": "Wawan Flower",
   "description": "Aplikasi manajemen Wawan Flower",
   "start_url": "./",
