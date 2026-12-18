@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.netlify.wawanbunga.twa",
+        "sha256_cert_fingerprints": ["8B:7E:AB:AF:CB:78:CD:7D:1C:0C:42:F8:9B:43:BF:A4:91:B3:BF:CF:E6:27:70:59:8D:C5:C3:02:F3:57:6C:64"]
+      }
+    }]
