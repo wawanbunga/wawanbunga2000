@@ -7,6 +7,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Wawan Flower</title>
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#C2500A">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
+</script>
 <!-- Firebase SDK -->
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
@@ -295,14 +302,48 @@ tr:nth-child(even) .puv-cell-sub{background:#fdf8f5}
 .puv-menu-action{display:flex;align-items:center;justify-content:center;gap:7px;padding:11px;
   border:none;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;color:#fff}
 .tbl-putih tbody td{background:#fff;color:#1f1f1f}
+
+/* ══ UI/UX REFINEMENT (kontras, fokus, sentuhan, gerak) ═════ */
+:root{--ring:0 0 0 3px rgba(232,101,10,.30)}
+html{-webkit-text-size-adjust:100%}
+body{-webkit-font-smoothing:antialiased}
+/* topbar: oranye sedikit lebih dalam agar teks putih kecil terbaca (kontras >=4.5:1) */
+.tb{background:linear-gradient(135deg,#C2500A,#AD4308)}
+.tb-sub{opacity:1;font-size:12px}
+.btn-out{background:rgba(255,255,255,.2);min-height:44px;padding:8px 14px;font-size:12px}
+.tb-back{width:44px;height:44px}
+.demo-hint{color:#6f5a49}
+/* fokus keyboard terlihat jelas */
+:focus-visible{outline:2px solid var(--or);outline-offset:2px;border-radius:6px}
+.fi:focus,.fi2:focus,.fi:focus-visible,.fi2:focus-visible{border-color:var(--or);box-shadow:var(--ring);outline:none}
+button:focus-visible{outline:3px solid #FFD5B0;outline-offset:2px}
+.tb button:focus-visible,.tb a:focus-visible{outline-color:#fff}
+/* teks kecil sedikit lebih besar */
+.mc-sub,.sec,.badge,.leg-item,.fg label,.fg2 label{font-size:12px}
+.mc-sub{line-height:1.4}
+/* angka rata lebar di tabel & kartu */
+.tbl-wrap,.cd,.sb{font-variant-numeric:tabular-nums}
+/* area aman layar berponi */
+.tb{padding-top:max(10px,env(safe-area-inset-top))}
+.mc{padding-bottom:max(32px,env(safe-area-inset-bottom))}
+/* hormati preferensi kurangi gerak */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+@media (max-width:360px){.mc{padding:10px}.lc{padding:28px 20px}}
+/* Logo gambar */
+.ll-img{display:block;width:100%;max-width:260px;height:auto;margin:0 auto 6px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+#FB-LOAD .fl-logo-img{background:#fff;border-radius:24px;padding:18px 20px;width:min(280px,80vw);
+  box-shadow:0 8px 32px rgba(0,0,0,.3)}
+#FB-LOAD .fl-logo-img img{display:block;width:100%;height:auto}
 </style>
 </head>
 <body>
 
 <!-- Firebase Loading Screen -->
 <div id="FB-LOAD">
-  <div class="fl-logo"><i class="ti ti-plant-2"></i></div>
-  <div class="fl-title">Wawan Flower</div>
+  <div class="fl-logo-img"><img src="logo.png" alt="Wawan Flower"></div>
   <div class="fl-sub" id="fl-sub">Menghubungkan ke server...</div>
   <div class="fl-spinner" id="fl-spin"></div>
   <div class="fl-err" id="fl-err" style="display:none"></div>
@@ -316,8 +357,8 @@ tr:nth-child(even) .puv-cell-sub{background:#fdf8f5}
 <div id="LS">
   <div class="lc">
     <div class="ll">
-      <div class="ll-logo"><i class="ti ti-plant-2" aria-hidden="true"></i></div>
-      <h1>Wawan Flower <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" style="vertical-align:-.12em;display:inline-block"><g fill="#F472B6" stroke="#fff" stroke-width=".8"><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(0 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(72 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(144 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(216 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(288 12 12)"/></g><circle cx="12" cy="12" r="3.3" fill="#FBBF24" stroke="#fff" stroke-width=".8"/></svg></h1>
+      <img class="ll-img" src="logo.png" alt="Wawan Flower">
+      <h1 class="sr-only">Wawan Flower</h1>
       <p>buku pencatatan kebun bunga</p>
     </div>
     <div class="warn-banner"><i class="ti ti-wifi" aria-hidden="true"></i><span>Pastikan perangkat terhubung ke jaringan internet sebelum login.</span></div>
