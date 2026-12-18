@@ -332,6 +332,7 @@ button:focus-visible{outline:3px solid #FFD5B0;outline-offset:2px}
 }
 @media (max-width:360px){.mc{padding:10px}.lc{padding:28px 20px}}
 /* Logo gambar */
+.hh-img{display:block;width:100%;max-width:220px;height:auto;margin:0 auto;mix-blend-mode:multiply}
 .ll-img{display:block;width:100%;max-width:260px;height:auto;margin:0 auto 6px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 #FB-LOAD .fl-logo-img{background:#fff;border-radius:24px;padding:18px 20px;width:min(280px,80vw);
@@ -359,7 +360,6 @@ button:focus-visible{outline:3px solid #FFD5B0;outline-offset:2px}
     <div class="ll">
       <img class="ll-img" src="logo.png" alt="Wawan Flower">
       <h1 class="sr-only">Wawan Flower</h1>
-      <p>buku pencatatan kebun bunga</p>
     </div>
     <div class="warn-banner"><i class="ti ti-wifi" aria-hidden="true"></i><span>Pastikan perangkat terhubung ke jaringan internet sebelum login.</span></div>
     <div class="fg">
@@ -1728,7 +1728,7 @@ function cntCellsP(cI,cS,cA,cB){
 function renderHome() {
   document.getElementById('MC').innerHTML = `
     <div class="home-header">
-      <h2>Wawan Flower <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" style="vertical-align:-.12em;display:inline-block"><g fill="#F472B6" stroke="#fff" stroke-width=".8"><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(0 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(72 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(144 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(216 12 12)"/><ellipse cx="12" cy="6.4" rx="3.7" ry="5.4" transform="rotate(288 12 12)"/></g><circle cx="12" cy="12" r="3.3" fill="#FBBF24" stroke="#fff" stroke-width=".8"/></svg></h2>
+      <img class="hh-img" src="logo.png" alt="Wawan Flower"><h2 class="sr-only">Wawan Flower</h2>
       <p>${todayFull()} . 📖 </p>
     </div>
     <div class="sec">Menu Utama</div>
