@@ -337,7 +337,7 @@ button:focus-visible{outline:3px solid #FFD5B0;outline-offset:2px}
 }
 @media (max-width:360px){.mc{padding:10px}.lc{padding:28px 20px}}
 /* Logo gambar */
-.tb-logo{width:auto!important;height:36px!important;padding:3px 7px;background:#fff!important;border-radius:10px}
+.tb-logo{width:auto!important;height:36px!important;padding:0;background:transparent!important;border-radius:0}
 .tb-logo img{display:block;height:100%;width:auto}
 .btn-install{margin-top:8px;display:inline-flex;align-items:center;gap:5px;background:var(--orp);color:var(--or);
   border:1px solid var(--orm);border-radius:20px;padding:5px 12px;font:600 12px 'Plus Jakarta Sans',sans-serif;cursor:pointer}
@@ -400,7 +400,7 @@ button:focus-visible{outline:3px solid #FFD5B0;outline-offset:2px}
       <div class="tb-logo" id="tb-logo"><img src="logo.png" alt="Wawan Flower"></div>
       <div>
         <div class="tb-title" id="tb-title">Wawan Flower</div>
-        <div class="tb-sub" id="tb-sub">Selamat datang</div>
+        <div class="tb-sub" id="tb-sub"></div>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
@@ -604,7 +604,7 @@ function fbLoadAll() {
           app.style.flex = '1';
           app.style.minHeight = '100%';
           navStack = [];
-          pushNav({ title: 'Wawan Flower', sub: 'Selamat datang, ' + CU.name, renderFn: renderHome, showBack: false });
+          pushNav({ title: 'Wawan Flower', sub: '', renderFn: renderHome, showBack: false });
         }
       } catch(e) { sessionStorage.removeItem('wb_session'); }
     }
@@ -1618,7 +1618,7 @@ function doLogin() {
   app.style.flex = '1';
   app.style.minHeight = '100%';
   navStack = [];
-  pushNav({ title: 'Wawan Flower', sub: 'Selamat datang, ' + CU.name, renderFn: renderHome, showBack: false });
+  pushNav({ title: 'Wawan Flower', sub: '', renderFn: renderHome, showBack: false });
 }
 
 // Build month selector options dynamically (2 years back to 1 year forward)
@@ -4504,7 +4504,7 @@ function saveMO(){
     if(pass) u.pass=pass;
     if(!isSelf && roleEl) u.role=roleEl.value;
     if(isSelf){ CU.name=name; CU.username=uname; if(pass)CU.pass=pass;
-      document.getElementById('tb-sub').textContent='Selamat datang, '+CU.name; }
+      document.getElementById('tb-sub').textContent=''; }
     hideMO();renderAkunAdmin();saveUsers();toast('✅ Akun diperbarui');
   }
 } // ── end saveMO ──────────────────────────────────────────
